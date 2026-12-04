@@ -3,7 +3,7 @@
 import * as motion from "motion/react-m";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { FiCheck, FiCopy, FiLoader, FiTrash2 } from "react-icons/fi";
+import { FiCheck, FiCopy, FiImage, FiLoader, FiTrash2 } from "react-icons/fi";
 import type { LinkItem } from "@/lib/types";
 import { hostOf, prettyUrl } from "@/lib/url-utils";
 
@@ -14,9 +14,11 @@ type LinkCardProps = {
   index: number;
   onDelete: (id: string) => void;
   pulse?: number;
+  // False renders a placeholder and never requests the image (its host would see the IP).
+  imagesVisible?: boolean;
 };
 
-export function LinkCard({ link, index, onDelete, pulse = 0 }: LinkCardProps) {
+export function LinkCard({ link, index, onDelete, pulse = 0, imagesVisible = true }: LinkCardProps) {
   const [imageOk, setImageOk] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -111,7 +113,16 @@ export function LinkCard({ link, index, onDelete, pulse = 0 }: LinkCardProps) {
           )}
         </div>
 
-        {showImage && (
+        {showImage && !imagesVisible && (
+          <div
+            aria-hidden="true"
+            className="ml-auto flex aspect-1200/630 w-40 shrink-0 items-center justify-center self-center rounded-lg border border-border/60 bg-elevated text-muted/40 sm:w-52"
+          >
+            <FiImage className="h-5 w-5" />
+          </div>
+        )}
+
+        {showImage && imagesVisible && (
           <Image
             src={link.image}
             alt=""

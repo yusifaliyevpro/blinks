@@ -47,7 +47,11 @@ function renderView(props: ViewProps = {}) {
   render(
     <LinksView
       session={session}
-      initialData={{ title: props.initialTitle ?? "T", links: props.initialLinks ?? [], settings: { previews: true } }}
+      initialData={{
+        title: props.initialTitle ?? "T",
+        links: props.initialLinks ?? [],
+        settings: { previews: true, autoloadImages: true },
+      }}
       initialVersion={props.initialVersion ?? 0}
       onLogout={onLogout}
     />,

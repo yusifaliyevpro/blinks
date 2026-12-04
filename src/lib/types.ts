@@ -35,6 +35,8 @@ export type LinkItem = LinkMetadata & {
 export type VaultSettings = {
   // Off means a new link's URL is never sent to the server for OG metadata.
   previews: boolean;
+  // Off means preview images (third-party hosts, which see the IP) wait for an explicit click.
+  autoloadImages: boolean;
 };
 
 // The full decrypted vault payload at the current schema (see migrations.ts).
@@ -45,5 +47,5 @@ export type VaultData = {
 };
 
 export function emptyVault(): VaultData {
-  return { title: "", links: [], settings: { previews: true } };
+  return { title: "", links: [], settings: { previews: true, autoloadImages: true } };
 }

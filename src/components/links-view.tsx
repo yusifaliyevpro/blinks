@@ -2,7 +2,7 @@
 
 import { AnimatePresence, domAnimation, LazyMotion } from "motion/react";
 import { startTransition, useEffect, useOptimistic, useRef, useState } from "react";
-import { FiCornerDownLeft, FiLogOut } from "react-icons/fi";
+import { FiCornerDownLeft, FiImage, FiLogOut } from "react-icons/fi";
 import { toast } from "sonner";
 import { fetchMetadata } from "@/lib/actions";
 import type { Session } from "@/lib/crypto";
@@ -40,6 +40,8 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
   const [links, setLinks] = useState<LinkItem[]>(initialData.links);
   const [settings, setSettings] = useState<VaultSettings>(initialData.settings);
   const settingsRef = useRef(initialData.settings);
+  // Per visit, not saved: the setting only decides the state the vault opens in.
+  const [imagesVisible, setImagesVisible] = useState(initialData.settings.autoloadImages);
   const [optimistic, applyOptimistic] = useOptimistic<DisplayLink[], OptimisticAction>(links, reducer);
   const [input, setInput] = useState("");
   const [invalid, setInvalid] = useState(false);
@@ -219,6 +221,22 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
       <div className="fixed top-4 left-4 z-10 flex items-center gap-2">
         <VaultIO getLinks={() => linksRef.current} getTitle={() => titleRef.current} onImport={handleImport} />
         <SettingsDialog settings={settings} onSave={saveSettings} />
+        <button
+          type="button"
+          onClick={() => setImagesVisible((v) => !v)}
+          aria-pressed={imagesVisible}
+          aria-label={imagesVisible ? "Hide preview images" : "Load preview images"}
+          title={imagesVisible ? "Hide preview images" : "Load preview images"}
+          className="relative flex items-center rounded-lg border border-border bg-panel/80 px-2.5 py-1.5 text-xs text-muted backdrop-blur transition-colors hover:bg-hover hover:text-text focus:outline-none"
+        >
+          <FiImage className="h-4 w-4" />
+          {!imagesVisible && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1/2 left-1/2 h-[1.5px] w-5 -translate-x-1/2 -translate-y-1/2 -rotate-45 rounded-full bg-current"
+            />
+          )}
+        </button>
       </div>
 
       <button
@@ -281,6 +299,7 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
                   index={index}
                   onDelete={handleDelete}
                   pulse={pulse && pulse.id === link.id ? pulse.n : 0}
+                  imagesVisible={imagesVisible}
                 />
               ))}
             </AnimatePresence>
