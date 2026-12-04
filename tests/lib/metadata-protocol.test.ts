@@ -28,6 +28,18 @@ describe("metadata keys", () => {
     expect([...decodeMetadataKey(`  ${encodeMetadataKey(bytes)}\n`)!]).toEqual([...bytes]);
   });
 
+  it("accepts only the canonical spelling (the last char's 2 unused bits must be zero)", () => {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const canonical = generateMetadataKey();
+    const last = alphabet.indexOf(canonical.at(-1)!);
+    expect(last & 3).toBe(0);
+    expect(decodeMetadataKey(canonical)).not.toBeNull();
+    // e.g. "...0" vs "...1"/"...2"/"...3": same 32 bytes, so only the first is valid.
+    for (const low of [1, 2, 3]) {
+      expect(decodeMetadataKey(`${canonical.slice(0, -1)}${alphabet[last | low]}`)).toBeNull();
+    }
+  });
+
   it("rejects malformed keys", () => {
     expect(decodeMetadataKey("")).toBeNull();
     expect(decodeMetadataKey("short")).toBeNull();

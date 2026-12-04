@@ -47,7 +47,8 @@ export function decodeMetadataKey(text: string): Uint8Array<ArrayBuffer> | null 
   if (!/^[A-Za-z0-9_-]{43}$/.test(t)) return null;
   try {
     const bytes = fromBase64(`${t.replace(/-/g, "+").replace(/_/g, "/")}=`);
-    return bytes.length === KEY_BYTES ? bytes : null;
+    // 43 chars carry 2 spare bits; only the canonical spelling counts, so one key has one text form.
+    return bytes.length === KEY_BYTES && encodeMetadataKey(bytes) === t ? bytes : null;
   } catch {
     return null;
   }
