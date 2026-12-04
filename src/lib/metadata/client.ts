@@ -48,6 +48,19 @@ export function normalizeEndpoint(text: string, allowed = allowedMetadataOrigins
   }
 }
 
+export function isValidPort(port: number): boolean {
+  return Number.isInteger(port) && port >= 1 && port <= 65_535;
+}
+
+// The local server as a backend, or null when it's off or this deployment forbids it.
+export function localBackend(
+  settings: Pick<VaultSettings, "localServerEnabled" | "localServerPort" | "localServerKey">,
+): BackendSettings | null {
+  if (!settings.localServerEnabled || !isValidPort(settings.localServerPort)) return null;
+  const endpoint = normalizeEndpoint(`http://localhost:${settings.localServerPort}`);
+  return endpoint ? { metadataEndpoint: endpoint, metadataKey: settings.localServerKey } : null;
+}
+
 export function usesCustomBackend(settings: BackendSettings): boolean {
   return settings.metadataEndpoint !== "";
 }

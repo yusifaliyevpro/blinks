@@ -41,6 +41,10 @@ export type VaultSettings = {
   metadataEndpoint: string;
   // 43-char key shared with that server (see metadata/protocol.ts).
   metadataKey: string;
+  // Try a metadata server on http://localhost:<port> first, with its own key.
+  localServerEnabled: boolean;
+  localServerPort: number;
+  localServerKey: string;
 };
 
 // The full decrypted vault payload at the current schema (see migrations.ts).
@@ -54,6 +58,14 @@ export function emptyVault(): VaultData {
   return {
     title: "",
     links: [],
-    settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+    settings: {
+      previews: true,
+      autoloadImages: true,
+      metadataEndpoint: "",
+      metadataKey: "",
+      localServerEnabled: false,
+      localServerPort: 8787,
+      localServerKey: "",
+    },
   };
 }

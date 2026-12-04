@@ -4,7 +4,7 @@ import { startTransition, useOptimistic, useRef, useState } from "react";
 import { FiSettings, FiX } from "react-icons/fi";
 import type { VaultSettings } from "@/lib/types";
 import { MetadataServerSettings } from "./metadata-server-settings";
-import { SettingsSection } from "./settings-section";
+import { SettingsSection, SwitchRow } from "./settings-section";
 
 type SettingsDialogProps = {
   settings: VaultSettings;
@@ -75,13 +75,13 @@ export function SettingsDialog({ settings, onSave }: SettingsDialogProps) {
 
           <div className="themed-scroll flex-1 overflow-y-auto overscroll-contain px-6 pt-3 pb-8 sm:px-8">
             <SettingsSection title="Privacy">
-              <SettingRow
+              <SwitchRow
                 label="Link previews"
                 description="Fetch the title and image when you add a link."
                 checked={current.previews}
                 onChange={(previews) => update({ previews })}
               />
-              <SettingRow
+              <SwitchRow
                 label="Load images on open"
                 description="Image hosts can see your IP. Off keeps them hidden until you ask."
                 checked={current.autoloadImages}
@@ -95,38 +95,5 @@ export function SettingsDialog({ settings, onSave }: SettingsDialogProps) {
         </div>
       </dialog>
     </>
-  );
-}
-
-type SettingRowProps = {
-  label: string;
-  description: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-};
-
-function SettingRow({ label, description, checked, onChange }: SettingRowProps) {
-  return (
-    <label className="flex cursor-pointer items-center justify-between gap-6 py-3.5">
-      <span className="min-w-0">
-        <span className="block text-sm text-text">{label}</span>
-        <span className="mt-0.5 block text-xs text-muted">{description}</span>
-      </span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={`relative h-5 w-9 shrink-0 rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
-          checked ? "border-accent bg-accent" : "border-border bg-elevated"
-        }`}
-      >
-        <span
-          className={`absolute top-1/2 left-0.5 h-3.5 w-3.5 -translate-y-1/2 rounded-full bg-text transition-transform ${
-            checked ? "translate-x-4" : "translate-x-0"
-          }`}
-        />
-      </button>
-    </label>
   );
 }

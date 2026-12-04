@@ -31,7 +31,15 @@ vi.mock("sonner", () => ({ toast }));
 const MINE = {
   title: "Mine",
   links: [],
-  settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+  settings: {
+    previews: true,
+    autoloadImages: true,
+    metadataEndpoint: "",
+    metadataKey: "",
+    localServerEnabled: false,
+    localServerPort: 8787,
+    localServerKey: "",
+  },
 };
 
 const FAKE_VAULT: Derived = {
@@ -139,7 +147,15 @@ describe("PasswordScreen — unlock flow", () => {
         data: {
           title: "",
           links: [],
-          settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+          settings: {
+            previews: true,
+            autoloadImages: true,
+            metadataEndpoint: "",
+            metadataKey: "",
+            localServerEnabled: false,
+            localServerPort: 8787,
+            localServerKey: "",
+          },
         },
         version: 0,
         session: {

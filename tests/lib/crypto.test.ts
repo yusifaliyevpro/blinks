@@ -88,7 +88,15 @@ describe("encryptJSON / decryptJSON", () => {
         { id: "1", url: "https://example.com", title: "Example", description: "d", image: "", createdAt: 1 },
         { id: "2", url: "https://test.org/x", title: "Test", description: "", image: "https://i/x.png", createdAt: 2 },
       ],
-      settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+      settings: {
+        previews: true,
+        autoloadImages: true,
+        metadataEndpoint: "",
+        metadataKey: "",
+        localServerEnabled: false,
+        localServerPort: 8787,
+        localServerKey: "",
+      },
     };
     const ct = await encryptJSON(vaultA.key, data);
     expect(await decryptJSON(vaultA.key, ct)).toEqual(data);
@@ -122,7 +130,15 @@ describe("encryptJSON / decryptJSON", () => {
     const data: VaultData = {
       title: "big",
       links,
-      settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+      settings: {
+        previews: true,
+        autoloadImages: true,
+        metadataEndpoint: "",
+        metadataKey: "",
+        localServerEnabled: false,
+        localServerPort: 8787,
+        localServerKey: "",
+      },
     };
     const ct = await encryptJSON(vaultA.key, data);
     // gzip should keep the blob far smaller than the raw JSON of repetitive text.

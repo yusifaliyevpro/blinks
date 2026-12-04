@@ -15,3 +15,36 @@ export function SettingsSection({ title, aside, children }: SettingsSectionProps
     </section>
   );
 }
+
+type SwitchRowProps = {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+};
+
+export function SwitchRow({ label, description, checked, onChange }: SwitchRowProps) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-6 py-3.5">
+      <span className="min-w-0">
+        <span className="block text-sm text-text">{label}</span>
+        <span className="mt-0.5 block text-xs text-muted">{description}</span>
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={`relative h-5 w-9 shrink-0 rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
+          checked ? "border-accent bg-accent" : "border-border bg-elevated"
+        }`}
+      >
+        <span
+          className={`absolute top-1/2 left-0.5 h-3.5 w-3.5 -translate-y-1/2 rounded-full bg-text transition-transform ${
+            checked ? "translate-x-4" : "translate-x-0"
+          }`}
+        />
+      </button>
+    </label>
+  );
+}

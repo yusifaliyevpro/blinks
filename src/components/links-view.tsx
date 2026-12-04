@@ -5,7 +5,8 @@ import { startTransition, useEffect, useOptimistic, useRef, useState } from "rea
 import { FiCornerDownLeft, FiImage, FiLogOut } from "react-icons/fi";
 import { toast } from "sonner";
 import type { Session } from "@/lib/crypto";
-import { checkHealth, describeHealth, requestMetadata, usesCustomBackend } from "@/lib/metadata/client";
+import { checkHealth, describeHealth, usesCustomBackend } from "@/lib/metadata/client";
+import { createMetadataRouter } from "@/lib/metadata/router";
 import { putBlob } from "@/lib/store";
 import { emptyVault, type LinkItem, type VaultData, type VaultSettings } from "@/lib/types";
 import { canonicalKey, hostOf, isValidLink, normalizeUrl, stripFragment } from "@/lib/url-utils";
@@ -40,6 +41,7 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
   const [links, setLinks] = useState<LinkItem[]>(initialData.links);
   const [settings, setSettings] = useState<VaultSettings>(initialData.settings);
   const settingsRef = useRef(initialData.settings);
+  const [metadata] = useState(createMetadataRouter);
   // Per visit, not saved: the setting only decides the state the vault opens in.
   const [imagesVisible, setImagesVisible] = useState(initialData.settings.autoloadImages);
   const [optimistic, applyOptimistic] = useOptimistic<DisplayLink[], OptimisticAction>(links, reducer);
@@ -56,6 +58,12 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
   useEffect(() => {
     linksRef.current = links;
   }, [links]);
+
+  // Look for the local server on open and whenever its settings change, so the
+  // first link added already knows where to go.
+  useEffect(() => {
+    if (settings.previews) metadata.probe(settings);
+  }, [metadata, settings]);
 
   // Once per visit: warn early if the self-hosted metadata server isn't usable.
   useEffect(() => {
@@ -176,7 +184,7 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
       let meta = { title: "", description: "", image: "" };
       if (settingsRef.current.previews) {
         try {
-          meta = await requestMetadata(settingsRef.current, stripFragment(url));
+          meta = await metadata.fetch(settingsRef.current, stripFragment(url));
         } catch {
           // Backend down or rejected; the link is still saved, just without a preview.
         }

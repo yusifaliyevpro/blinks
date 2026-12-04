@@ -65,6 +65,8 @@ Either way, the request is encrypted with AES-256-GCM on top of HTTPS:
 - **Your own server:** you set the same 43-character key in Blinks settings and on the server. The key is never sent; a request only decrypts with the right key, which also keeps strangers off your server. Blinks checks the server's health in the background and warns you if it stops working, and it never falls back to the default server.
 - **The default server:** uses a key derived from the public `NEXT_PUBLIC_KDF_SALT`. That keeps links out of request logs as plain text, but it is not a secret from whoever runs the deployment, since that server has to read the link to fetch it.
 
+**Prefer local server** (in the same settings section) tries a metadata server on `http://localhost:<port>` first, with its own key. Blinks checks for it when the vault opens; while it runs, previews go there (and fetch from your home IP, which bot checks block less). If it stops answering, the rest of the visit uses the server configured above, or the default one.
+
 By default the app may call any `https://` metadata server (plus `http://localhost`). To lock your deployment to your own server, set `NEXT_PUBLIC_METADATA_SERVER_ORIGINS` to its origin (comma-separate several). The content security policy then allows only those origins, and settings rejects any other URL.
 
 The URL `#fragment` is never sent. Preview images load from each site directly (which sees your IP), so they can be set to load only when you ask.

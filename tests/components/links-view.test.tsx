@@ -24,6 +24,7 @@ vi.mock("@/lib/metadata/client", () => ({
   checkHealth: vi.fn<() => Promise<unknown>>(),
   describeHealth: () => "",
   usesCustomBackend: (s: { metadataEndpoint: string }) => s.metadataEndpoint !== "",
+  localBackend: () => null,
 }));
 vi.mock("@/lib/store", () => ({ putBlob }));
 
@@ -62,7 +63,16 @@ function renderView(props: ViewProps = {}) {
       initialData={{
         title: props.initialTitle ?? "T",
         links: props.initialLinks ?? [],
-        settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "", ...props.settings },
+        settings: {
+          previews: true,
+          autoloadImages: true,
+          metadataEndpoint: "",
+          metadataKey: "",
+          localServerEnabled: false,
+          localServerPort: 8787,
+          localServerKey: "",
+          ...props.settings,
+        },
       }}
       initialVersion={props.initialVersion ?? 0}
       onLogout={onLogout}
@@ -312,7 +322,15 @@ describe("LinksView — link previews setting", () => {
     expect(lastCommitted()).toMatchObject({
       title: "T",
       links: [expect.objectContaining({ id: "1" })],
-      settings: { previews: false, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+      settings: {
+        previews: false,
+        autoloadImages: true,
+        metadataEndpoint: "",
+        metadataKey: "",
+        localServerEnabled: false,
+        localServerPort: 8787,
+        localServerKey: "",
+      },
     });
   });
 });
@@ -332,7 +350,14 @@ describe("LinksView — preview images", () => {
   it("opens with images hidden when autoload is off, until the button loads them", () => {
     renderView({
       initialLinks: [withImage],
-      settings: { autoloadImages: false, metadataEndpoint: "", metadataKey: "" },
+      settings: {
+        autoloadImages: false,
+        metadataEndpoint: "",
+        metadataKey: "",
+        localServerEnabled: false,
+        localServerPort: 8787,
+        localServerKey: "",
+      },
     });
     expect(document.querySelector("li img")).toBeNull();
 

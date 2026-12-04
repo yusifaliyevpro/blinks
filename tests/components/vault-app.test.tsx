@@ -32,7 +32,15 @@ vi.mock("@/components/password-screen", () => ({
           data: {
             title: "Unlocked!",
             links: [],
-            settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+            settings: {
+              previews: true,
+              autoloadImages: true,
+              metadataEndpoint: "",
+              metadataKey: "",
+              localServerEnabled: false,
+              localServerPort: 8787,
+              localServerKey: "",
+            },
           },
           version: 0,
         })
@@ -66,7 +74,15 @@ function loaded(title: string, over: Partial<Loaded> = {}): Loaded {
     data: {
       title,
       links: [],
-      settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+      settings: {
+        previews: true,
+        autoloadImages: true,
+        metadataEndpoint: "",
+        metadataKey: "",
+        localServerEnabled: false,
+        localServerPort: 8787,
+        localServerKey: "",
+      },
     },
     version: 1,
     isNew: false,

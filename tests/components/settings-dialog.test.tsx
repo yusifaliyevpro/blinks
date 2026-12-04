@@ -10,7 +10,16 @@ type OnSave = (patch: Partial<VaultSettings>) => Promise<void>;
 function renderDialog(settings: Partial<VaultSettings> = {}, onSave = vi.fn<OnSave>().mockResolvedValue(undefined)) {
   render(
     <SettingsDialog
-      settings={{ previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "", ...settings }}
+      settings={{
+        previews: true,
+        autoloadImages: true,
+        metadataEndpoint: "",
+        metadataKey: "",
+        localServerEnabled: false,
+        localServerPort: 8787,
+        localServerKey: "",
+        ...settings,
+      }}
       onSave={onSave}
     />,
   );
@@ -27,7 +36,15 @@ describe("SettingsDialog", () => {
   });
 
   it("reflects the vault's settings in its switches", () => {
-    renderDialog({ previews: false, autoloadImages: true, metadataEndpoint: "", metadataKey: "" });
+    renderDialog({
+      previews: false,
+      autoloadImages: true,
+      metadataEndpoint: "",
+      metadataKey: "",
+      localServerEnabled: false,
+      localServerPort: 8787,
+      localServerKey: "",
+    });
     expect(screen.getByRole("switch", { name: /link previews/i, hidden: true })).toHaveAttribute(
       "aria-checked",
       "false",

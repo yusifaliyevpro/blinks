@@ -129,6 +129,10 @@ Playwright or a real browser. Two distinct flows, depending on the request:
   default backend). The default backend's key derives from the public KDF salt
   (keeps links out of logs, not secret from the deployment). A self-hosted server
   uses `settings.metadataKey`; possession of the key is the auth, nothing is sent.
+  `router.ts` adds the optional local server (`localServer*` settings,
+  `http://localhost:<port>`, own key): probed on open and when its settings
+  change, tried first while healthy, and skipped for the rest of the visit after
+  one failure (then the configured backend, which may be the default).
   **These four files (and `net.ts`) run unbuilt under Node in the Docker image**:
   relative imports with `.ts` extensions, erasable TS only (no enums, no
   parameter properties), no `@/` alias, no Next imports.

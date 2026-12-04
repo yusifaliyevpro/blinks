@@ -4,9 +4,27 @@ import { migrateVault, SCHEMA_VERSION, VaultError } from "@/lib/migrations";
 const link = { id: "1", url: "https://a.com", title: "A", description: "", image: "", createdAt: 1 };
 
 describe("migrateVault", () => {
+  it("3 → 4 adds the local server, off on port 8787, and keeps other settings", () => {
+    const v3 = {
+      schema: 3,
+      title: "",
+      links: [],
+      settings: { previews: false, autoloadImages: true, metadataEndpoint: "https://m.example", metadataKey: "k" },
+    };
+    expect(migrateVault(v3).data.settings).toEqual({
+      previews: false,
+      autoloadImages: true,
+      metadataEndpoint: "https://m.example",
+      metadataKey: "k",
+      localServerEnabled: false,
+      localServerPort: 8787,
+      localServerKey: "",
+    });
+  });
+
   it("2 → 3 adds an empty metadata server (the default backend) and keeps other settings", () => {
     const v2 = { schema: 2, title: "", links: [], settings: { previews: false, autoloadImages: false } };
-    expect(migrateVault(v2).data.settings).toEqual({
+    expect(migrateVault(v2).data.settings).toMatchObject({
       previews: false,
       autoloadImages: false,
       metadataEndpoint: "",
@@ -20,7 +38,15 @@ describe("migrateVault", () => {
     expect(data).toEqual({
       title: "Old",
       links: [link],
-      settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+      settings: {
+        previews: true,
+        autoloadImages: true,
+        metadataEndpoint: "",
+        metadataKey: "",
+        localServerEnabled: false,
+        localServerPort: 8787,
+        localServerKey: "",
+      },
     });
   });
 
@@ -35,14 +61,30 @@ describe("migrateVault", () => {
       schema: SCHEMA_VERSION,
       title: "T",
       links: [link],
-      settings: { previews: false, autoloadImages: false, metadataEndpoint: "", metadataKey: "" },
+      settings: {
+        previews: false,
+        autoloadImages: false,
+        metadataEndpoint: "",
+        metadataKey: "",
+        localServerEnabled: false,
+        localServerPort: 8787,
+        localServerKey: "",
+      },
     };
     const { data, from } = migrateVault(current);
     expect(from).toBe(SCHEMA_VERSION);
     expect(data).toEqual({
       title: "T",
       links: [link],
-      settings: { previews: false, autoloadImages: false, metadataEndpoint: "", metadataKey: "" },
+      settings: {
+        previews: false,
+        autoloadImages: false,
+        metadataEndpoint: "",
+        metadataKey: "",
+        localServerEnabled: false,
+        localServerPort: 8787,
+        localServerKey: "",
+      },
     });
   });
 

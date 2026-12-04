@@ -41,7 +41,15 @@ describe("loadVault", () => {
     const data = {
       title: "T",
       links: [],
-      settings: { previews: false, autoloadImages: false, metadataEndpoint: "", metadataKey: "" },
+      settings: {
+        previews: false,
+        autoloadImages: false,
+        metadataEndpoint: "",
+        metadataKey: "",
+        localServerEnabled: false,
+        localServerPort: 8787,
+        localServerKey: "",
+      },
     };
     stored = { ciphertext: JSON.stringify({ schema: SCHEMA_VERSION, ...data }), version: 7 };
     expect(await loadVault(session)).toEqual({ data, version: 7, isNew: false, upgrade: null });
@@ -57,14 +65,30 @@ describe("loadVault", () => {
     expect(onUpgradeStart).toHaveBeenCalledWith({ from: 0, to: SCHEMA_VERSION });
     expect(JSON.parse(stored.ciphertext)).toMatchObject({
       schema: SCHEMA_VERSION,
-      settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+      settings: {
+        previews: true,
+        autoloadImages: true,
+        metadataEndpoint: "",
+        metadataKey: "",
+        localServerEnabled: false,
+        localServerPort: 8787,
+        localServerKey: "",
+      },
     });
     expect(getBlob).toHaveBeenCalledTimes(2);
     expect(loaded).toEqual({
       data: {
         title: "Old",
         links: [],
-        settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+        settings: {
+          previews: true,
+          autoloadImages: true,
+          metadataEndpoint: "",
+          metadataKey: "",
+          localServerEnabled: false,
+          localServerPort: 8787,
+          localServerKey: "",
+        },
       },
       version: 4,
       isNew: false,

@@ -7,12 +7,19 @@ const fetchViaDefault = vi.hoisted(() => vi.fn<(envelope: unknown) => Promise<un
 vi.mock("link-preview-js", () => ({ getLinkPreview }));
 vi.mock("@/lib/actions", () => ({ fetchMetadata: fetchViaDefault }));
 
-const { checkHealth, normalizeEndpoint, requestMetadata } = await import("@/lib/metadata/client");
+const { checkHealth, isValidPort, localBackend, normalizeEndpoint, requestMetadata } =
+  await import("@/lib/metadata/client");
 
 const KEY_TEXT = generateMetadataKey();
 const serverKey = await importMetadataKey(decodeMetadataKey(KEY_TEXT)!);
 const custom = { metadataEndpoint: "https://meta.example", metadataKey: KEY_TEXT };
-const fallback = { metadataEndpoint: "", metadataKey: "" };
+const fallback = {
+  metadataEndpoint: "",
+  metadataKey: "",
+  localServerEnabled: false,
+  localServerPort: 8787,
+  localServerKey: "",
+};
 
 // A fake self-hosted server: the real handler behind a mocked fetch.
 const fetchMock = vi.fn<(input: string, init: RequestInit) => Promise<Response>>();
@@ -111,5 +118,28 @@ describe("checkHealth", () => {
     expect(await checkHealth({ ...custom, metadataEndpoint: "http://meta.example" })).toEqual({ state: "invalid-url" });
     expect(await checkHealth({ ...custom, metadataKey: "nope" })).toEqual({ state: "invalid-key" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("localBackend", () => {
+  const local = { localServerEnabled: true, localServerPort: 8787, localServerKey: KEY_TEXT };
+
+  it("points at http://localhost:<port> with the local server's own key", () => {
+    expect(localBackend(local)).toEqual({ metadataEndpoint: "http://localhost:8787", metadataKey: KEY_TEXT });
+    expect(localBackend({ ...local, localServerPort: 9000 })?.metadataEndpoint).toBe("http://localhost:9000");
+  });
+
+  it("is null when switched off or the port is invalid", () => {
+    expect(localBackend({ ...local, localServerEnabled: false })).toBeNull();
+    expect(localBackend({ ...local, localServerPort: 0 })).toBeNull();
+    expect(localBackend({ ...local, localServerPort: 70_000 })).toBeNull();
+  });
+
+  it("validates ports", () => {
+    expect(isValidPort(1)).toBe(true);
+    expect(isValidPort(65_535)).toBe(true);
+    expect(isValidPort(0)).toBe(false);
+    expect(isValidPort(65_536)).toBe(false);
+    expect(isValidPort(80.5)).toBe(false);
   });
 });

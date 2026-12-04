@@ -15,7 +15,15 @@ const migrations: ReadonlyArray<(vault: RawVault) => RawVault> = [
   // 2 → 3: self-hosted metadata server (empty endpoint = the default backend).
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- v2 always has a settings object
   (v) => ({ ...v, settings: { ...(v.settings as object), metadataEndpoint: "", metadataKey: "" } }),
+  // 3 → 4: optional metadata server on this computer, tried before the configured one.
+  (v) => withSettings(v, { localServerEnabled: false, localServerPort: 8787, localServerKey: "" }),
 ];
+
+// For new migrations: adds settings fields without a cast.
+function withSettings(v: RawVault, added: RawVault): RawVault {
+  const current = typeof v.settings === "object" && v.settings !== null ? v.settings : {};
+  return { ...v, settings: { ...current, ...added } };
+}
 
 export const SCHEMA_VERSION = migrations.length;
 
@@ -37,6 +45,9 @@ const vaultSchema = z.object({
     autoloadImages: z.boolean(),
     metadataEndpoint: z.string(),
     metadataKey: z.string(),
+    localServerEnabled: z.boolean(),
+    localServerPort: z.int().check(z.minimum(1), z.maximum(65_535)),
+    localServerKey: z.string(),
   }),
 });
 
