@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalKey, hostOf, isValidLink, normalizeUrl, prettyUrl } from "@/lib/url-utils";
+import { canonicalKey, hostOf, isValidLink, normalizeUrl, prettyUrl, stripFragment } from "@/lib/url-utils";
 
 // Security guard: a saved link's `url` is rendered as an anchor `href`
 // (link-card.tsx). If a `javascript:`/`data:`/`vbscript:`/`file:` URL could
@@ -75,6 +75,20 @@ describe("canonicalKey", () => {
 
   it("falls back to a trimmed, lowercased raw string for non-URL input", () => {
     expect(canonicalKey("  Not A Url  ")).toBe("not a url");
+  });
+});
+
+describe("stripFragment", () => {
+  it("drops the #fragment and keeps the query", () => {
+    expect(stripFragment("https://a.com/p?x=1#token")).toBe("https://a.com/p?x=1");
+  });
+
+  it("returns the URL unchanged when there is no fragment (no added trailing slash)", () => {
+    expect(stripFragment("https://a.com")).toBe("https://a.com");
+  });
+
+  it("drops an empty fragment", () => {
+    expect(stripFragment("https://a.com/#")).toBe("https://a.com/");
   });
 });
 

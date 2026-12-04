@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LinksView } from "@/components/links-view";
-import type { LinkItem } from "@/lib/types";
+import type { LinkItem, VaultSettings } from "@/lib/types";
 
 vi.mock("next/image", () => ({
   default: ({ src, alt }: { src: string; alt: string }) => {
@@ -40,7 +40,12 @@ function link(over: Partial<LinkItem> = {}): LinkItem {
   return { id: "seed", url: "https://seed.com", title: "Seed", description: "", image: "", createdAt: 1, ...over };
 }
 
-type ViewProps = { initialTitle?: string; initialLinks?: LinkItem[]; initialVersion?: number };
+type ViewProps = {
+  initialTitle?: string;
+  initialLinks?: LinkItem[];
+  initialVersion?: number;
+  settings?: Partial<VaultSettings>;
+};
 
 function renderView(props: ViewProps = {}) {
   const onLogout = vi.fn<() => void>();
@@ -50,7 +55,7 @@ function renderView(props: ViewProps = {}) {
       initialData={{
         title: props.initialTitle ?? "T",
         links: props.initialLinks ?? [],
-        settings: { previews: true, autoloadImages: true },
+        settings: { previews: true, autoloadImages: true, ...props.settings },
       }}
       initialVersion={props.initialVersion ?? 0}
       onLogout={onLogout}
@@ -273,5 +278,61 @@ describe("LinksView — optimistic concurrency", () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/could not save after several attempts/i)),
     );
+  });
+});
+
+describe("LinksView — link previews setting", () => {
+  it("never sends the #fragment to the metadata fetcher, but saves the full URL", async () => {
+    const { input } = renderView();
+    await addLink(input, "https://frag.com/page?x=1#secret-token");
+    await waitFor(() => expect(putBlob).toHaveBeenCalled());
+    expect(fetchMetadata).toHaveBeenCalledWith("https://frag.com/page?x=1");
+    expect(lastCommitted().links[0].url).toBe("https://frag.com/page?x=1#secret-token");
+  });
+
+  it("with previews off, sends nothing to the server and titles the link by hostname", async () => {
+    const { input } = renderView({ settings: { previews: false } });
+    await addLink(input, "https://www.private.com/doc");
+    await waitFor(() => expect(putBlob).toHaveBeenCalled());
+    expect(fetchMetadata).not.toHaveBeenCalled();
+    expect(lastCommitted().links[0]).toMatchObject({ title: "private.com", description: "", image: "" });
+  });
+
+  it("saves a settings change into the vault, keeping links and title", async () => {
+    renderView({ initialLinks: [link({ id: "1" })] });
+    fireEvent.click(screen.getByRole("switch", { name: /link previews/i, hidden: true }));
+    await waitFor(() => expect(putBlob).toHaveBeenCalled());
+    expect(lastCommitted()).toMatchObject({
+      title: "T",
+      links: [expect.objectContaining({ id: "1" })],
+      settings: { previews: false, autoloadImages: true },
+    });
+  });
+});
+
+describe("LinksView — preview images", () => {
+  const withImage = link({ id: "1", title: "Pic", image: "https://img.example.com/og.png" });
+
+  it("loads images on open when autoload is on, and the button hides them", () => {
+    renderView({ initialLinks: [withImage] });
+    expect(document.querySelector("li img")).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide preview images" }));
+    expect(document.querySelector("li img")).toBeNull();
+    expect(screen.getByRole("button", { name: "Load preview images" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("opens with images hidden when autoload is off, until the button loads them", () => {
+    renderView({ initialLinks: [withImage], settings: { autoloadImages: false } });
+    expect(document.querySelector("li img")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Load preview images" }));
+    expect(document.querySelector("li img")).toHaveAttribute("src", "https://img.example.com/og.png");
+  });
+
+  it("toggling images is per visit and never writes to the vault", () => {
+    renderView({ initialLinks: [withImage] });
+    fireEvent.click(screen.getByRole("button", { name: "Hide preview images" }));
+    expect(putBlob).not.toHaveBeenCalled();
   });
 });

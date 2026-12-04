@@ -57,6 +57,24 @@ describe("LinkCard — content", () => {
   });
 });
 
+function renderHidden(over: Partial<DisplayLink> = {}) {
+  render(<LinkCard link={makeLink(over)} index={0} onDelete={vi.fn<(id: string) => void>()} imagesVisible={false} />);
+}
+
+describe("LinkCard — hidden images", () => {
+  it("shows a placeholder instead of the image, so the image host is never contacted", () => {
+    renderHidden({ image: "https://img.example.com/og.png" });
+    expect(screen.queryByTestId("og-image")).not.toBeInTheDocument();
+    expect(document.querySelector("img")).toBeNull();
+    expect(document.querySelector(".aspect-1200\\/630[aria-hidden='true']")).not.toBeNull();
+  });
+
+  it("shows no placeholder for a link that has no image", () => {
+    renderHidden({ image: "" });
+    expect(document.querySelector(".aspect-1200\\/630")).toBeNull();
+  });
+});
+
 describe("LinkCard — image", () => {
   it("renders the OG image when present", () => {
     renderCard({ image: "https://cdn.example/og.png" });
