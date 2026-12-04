@@ -1,0 +1,9 @@
+*
+!metadata-server/package.json
+!metadata-server/pnpm-lock.yaml
+!metadata-server/pnpm-workspace.yaml
+!metadata-server/server.ts
+!src/lib/net.ts
+!src/lib/metadata/core.ts
+!src/lib/metadata/handler.ts
+!src/lib/metadata/protocol.ts

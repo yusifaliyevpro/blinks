@@ -1,8 +1,9 @@
 "use client";
 
-import { startTransition, useOptimistic, useRef } from "react";
+import { startTransition, useOptimistic, useRef, useState } from "react";
 import { FiSettings, FiX } from "react-icons/fi";
 import type { VaultSettings } from "@/lib/types";
+import { MetadataServerSettings } from "./metadata-server-settings";
 
 type SettingsDialogProps = {
   settings: VaultSettings;
@@ -12,6 +13,7 @@ type SettingsDialogProps = {
 
 export function SettingsDialog({ settings, onSave }: SettingsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
   // Flips instantly and snaps back on its own if the save fails.
   const [current, applyPatch] = useOptimistic(settings, (s: VaultSettings, patch: Partial<VaultSettings>) => ({
     ...s,
@@ -33,7 +35,10 @@ export function SettingsDialog({ settings, onSave }: SettingsDialogProps) {
     <>
       <button
         type="button"
-        onClick={() => dialogRef.current?.showModal()}
+        onClick={() => {
+          setOpen(true);
+          dialogRef.current?.showModal();
+        }}
         aria-label="Settings"
         title="Settings"
         className="flex items-center rounded-lg border border-border bg-panel/80 px-2.5 py-1.5 text-xs text-muted backdrop-blur transition-colors hover:bg-hover hover:text-text focus:outline-none"
@@ -44,6 +49,7 @@ export function SettingsDialog({ settings, onSave }: SettingsDialogProps) {
       <dialog
         ref={dialogRef}
         aria-labelledby="settings-title"
+        onClose={() => setOpen(false)}
         // Clicking the backdrop (the dialog element itself, outside the panel) closes it.
         onClick={(e) => {
           if (e.target === e.currentTarget) e.currentTarget.close();
@@ -84,6 +90,15 @@ export function SettingsDialog({ settings, onSave }: SettingsDialogProps) {
                 onChange={(autoloadImages) => update({ autoloadImages })}
               />
             </SettingsSection>
+
+            {/* Mounted per open so its drafts start from the saved values each time. */}
+            {open && (
+              <div className="mt-8">
+                <SettingsSection title="Metadata server">
+                  <MetadataServerSettings settings={settings} onSave={onSave} />
+                </SettingsSection>
+              </div>
+            )}
           </div>
         </div>
       </dialog>

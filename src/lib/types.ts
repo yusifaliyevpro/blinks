@@ -37,6 +37,10 @@ export type VaultSettings = {
   previews: boolean;
   // Off means preview images (third-party hosts, which see the IP) wait for an explicit click.
   autoloadImages: boolean;
+  // Self-hosted metadata server base URL; "" means the default backend.
+  metadataEndpoint: string;
+  // 43-char key shared with that server (see metadata/protocol.ts).
+  metadataKey: string;
 };
 
 // The full decrypted vault payload at the current schema (see migrations.ts).
@@ -47,5 +51,9 @@ export type VaultData = {
 };
 
 export function emptyVault(): VaultData {
-  return { title: "", links: [], settings: { previews: true, autoloadImages: true } };
+  return {
+    title: "",
+    links: [],
+    settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+  };
 }

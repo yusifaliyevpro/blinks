@@ -1,13 +1,14 @@
 "use server";
 
-import { getLinkPreview } from "link-preview-js";
 import { headers } from "next/headers";
-import { resolvePublicHost, USER_AGENT } from "./net";
+import { clientEnv } from "./env.client";
+import { handleMetadataRequest } from "./metadata/handler";
+import { defaultMetadataKey, type Envelope } from "./metadata/protocol";
 import { blobLimiter, metadataLimiter } from "./ratelimit";
 import { redis } from "./redis";
-import { blobIdSchema, putBlobSchema, urlSchema } from "./schemas";
+import { blobIdSchema, putBlobSchema } from "./schemas";
 import { PUT_BLOB_CAS, type CasResult } from "./scripts";
-import type { GetBlobResult, LinkMetadata, PutBlobInput, PutBlobResult } from "./types";
+import type { GetBlobResult, PutBlobInput, PutBlobResult } from "./types";
 
 // SECURITY: rate limiting keys off client IP from forwarded headers (most-trusted
 // first). `x-vercel-forwarded-for` is platform-set/unspoofable on Vercel; elsewhere
@@ -64,52 +65,12 @@ export async function putBlob(input: PutBlobInput): Promise<PutBlobResult> {
   };
 }
 
-function fallbackTitle(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
+let defaultKey: Promise<CryptoKey> | undefined;
 
-// Bot-protection interstitials (Cloudflare, DDoS-Guard, …) serve junk titles
-// like "Just a moment…" to datacenter IPs — detect so we don't store them.
-const CHALLENGE_TITLE =
-  /^(just a moment|attention required|access denied|checking your browser|verifying you are human|please wait|security check|are you a robot|ddos-guard|один момент)/i;
-
-function looksLikeBotChallenge(title: string): boolean {
-  return CHALLENGE_TITLE.test(title.trim());
-}
-
-export async function fetchMetadata(url: string): Promise<LinkMetadata> {
-  const clean = urlSchema.parse(url);
+// The default metadata backend. Takes and returns sealed envelopes (protocol.ts),
+// the same protocol a self-hosted metadata server speaks.
+export async function fetchMetadata(envelope: Envelope): Promise<Envelope> {
   await rateLimit(metadataLimiter);
-
-  try {
-    // resolveDNSHost is the SSRF gate (rejects private/loopback hosts before fetch).
-    // followRedirects "manual" + handleRedirects re-runs the gate on every hop; the
-    // "follow" path skips re-validation, so an http 302 could reach the private net.
-    const preview = await getLinkPreview(clean, {
-      timeout: 5_000,
-      followRedirects: "manual",
-      handleRedirects: () => true,
-      headers: { "user-agent": USER_AGENT, "accept-language": "en-US,en;q=0.9" },
-      resolveDNSHost: resolvePublicHost,
-    });
-
-    const rawTitle = "title" in preview ? (preview.title ?? "") : "";
-    if (looksLikeBotChallenge(rawTitle)) {
-      // No real metadata behind the challenge — fall back to the hostname.
-      return { title: fallbackTitle(clean), description: "", image: "" };
-    }
-
-    const title = rawTitle || fallbackTitle(clean);
-    const description = "description" in preview ? (preview.description ?? "") : "";
-    const image = "images" in preview && preview.images.length > 0 ? preview.images[0] : "";
-
-    return { title, description, image };
-  } catch {
-    // Unreachable / blocked / timed out — degrade gracefully, never leak why.
-    return { title: fallbackTitle(clean), description: "", image: "" };
-  }
+  defaultKey ??= defaultMetadataKey(clientEnv.NEXT_PUBLIC_KDF_SALT);
+  return handleMetadataRequest(await defaultKey, envelope);
 }

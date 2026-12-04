@@ -54,7 +54,20 @@ Both use the same encryption, the same one-blob format, and the same write prote
 
 Configure Redis credentials and the password screen shows a **Redis / Local** toggle (remembering your last choice across tabs). Leave Redis unconfigured and Blinks runs entirely local, with no toggle.
 
-> One caveat: link previews (title and image) always fetch through the server, since a browser can't safely fetch arbitrary sites. In Local mode links still save offline; they just show the hostname until a preview loads.
+> One caveat: link previews (title and image) fetch through a server, since a browser can't safely fetch arbitrary sites. In Local mode links still save offline; they just show the hostname until a preview loads.
+
+## Link previews and your own metadata server
+
+To show a title and image, something has to fetch the page, so it has to see the link. By default that is the Blinks deployment. You can turn previews off entirely in settings, or run your own small metadata server so links never reach the deployment at all: see [`metadata-server/`](metadata-server/README.md).
+
+Either way, the request is encrypted with AES-256-GCM on top of HTTPS:
+
+- **Your own server:** you set the same 43-character key in Blinks settings and on the server. The key is never sent; a request only decrypts with the right key, which also keeps strangers off your server. Blinks checks the server's health in the background and warns you if it stops working, and it never falls back to the default server.
+- **The default server:** uses a key derived from the public `NEXT_PUBLIC_KDF_SALT`. That keeps links out of request logs as plain text, but it is not a secret from whoever runs the deployment, since that server has to read the link to fetch it.
+
+By default the app may call any `https://` metadata server (plus `http://localhost`). To lock your deployment to your own server, set `NEXT_PUBLIC_METADATA_SERVER_ORIGINS` to its origin (comma-separate several). The content security policy then allows only those origins, and settings rejects any other URL.
+
+The URL `#fragment` is never sent. Preview images load from each site directly (which sees your IP), so they can be set to load only when you ask.
 
 ## Tech stack
 
@@ -131,7 +144,7 @@ Blinks works fine locally, but to host it as a normal website, deploy anywhere t
 
 - Your key and write token survive a page refresh but clear the moment you close the tab. They live in `sessionStorage`. Your last backend choice (Local or Remote) is remembered across tabs so the toggle starts where you left it.
 - A Local vault is cleared if you wipe the browser's site data, so use Export to keep a backup (and Import to move it to another device).
-- Some sites (often on Cloudflare) show a bot-check page (“Just a moment…”); for those Blinks falls back to the hostname. Previews succeed more often from your own machine, where the fetch uses your home IP, than from a deployed server. This is about where the app runs, not the Local/Remote choice: previews always fetch through the server either way.
+- Some sites (often on Cloudflare) show a bot-check page (“Just a moment…”); for those Blinks falls back to the hostname. Previews succeed more often from your own machine, where the fetch uses your home IP, than from a deployed server. This is about where the fetch runs, not the Local/Remote choice. A metadata server on your own machine gets the most previews.
 - No tracking. No analytics. No third party scripts. The content security policy blocks outside scripts by design.
 
 ## License

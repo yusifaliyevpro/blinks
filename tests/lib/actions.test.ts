@@ -26,6 +26,7 @@ vi.mock("next/headers", () => ({
 vi.mock("link-preview-js", () => ({ getLinkPreview }));
 
 const { getBlob, putBlob, fetchMetadata } = await import("@/lib/actions");
+const { defaultMetadataKey, importMetadataKey, openResponse, sealRequest } = await import("@/lib/metadata/protocol");
 
 const VALID_ID = "a".repeat(64);
 
@@ -116,72 +117,40 @@ describe("putBlob", () => {
   });
 });
 
-describe("fetchMetadata", () => {
-  it("returns title, description, and first image from the preview", async () => {
+async function roundTrip(url: string) {
+  const key = await defaultMetadataKey(process.env.NEXT_PUBLIC_KDF_SALT ?? "");
+  const request = await sealRequest(key, "metadata", { url });
+  return openResponse(key, "metadata", request.iv, await fetchMetadata(request));
+}
+
+describe("fetchMetadata (default backend, encrypted)", () => {
+  it("decrypts the request, fetches, and returns encrypted metadata", async () => {
     getLinkPreview.mockResolvedValue({
       title: "Real Title",
       description: "A description",
-      images: ["https://cdn.example/a.png", "https://cdn.example/b.png"],
+      images: ["https://cdn/a.png"],
     });
-    expect(await fetchMetadata("https://example.com/post")).toEqual({
+    expect(await roundTrip("https://example.com/post")).toEqual({
       title: "Real Title",
       description: "A description",
-      image: "https://cdn.example/a.png",
+      image: "https://cdn/a.png",
     });
+    expect(getLinkPreview).toHaveBeenCalledWith("https://example.com/post", expect.any(Object));
   });
 
-  it("passes the SSRF resolver to link-preview-js", async () => {
-    getLinkPreview.mockResolvedValue({ title: "t", description: "", images: [] });
-    await fetchMetadata("https://example.com");
-    expect(getLinkPreview).toHaveBeenCalledWith(
-      "https://example.com",
-      expect.objectContaining({ resolveDNSHost: expect.any(Function) }),
+  it("rejects a plain (unencrypted) or foreign-key request before fetching", async () => {
+    // @ts-expect-error plain URLs are no longer accepted
+    await expect(fetchMetadata("https://example.com")).rejects.toThrow("rejected");
+    const otherKey = await importMetadataKey(new Uint8Array(32));
+    await expect(fetchMetadata(await sealRequest(otherKey, "metadata", { url: "https://a.com" }))).rejects.toThrow(
+      "rejected",
     );
-  });
-
-  it("uses manual redirects so every hop is re-validated by the SSRF gate", async () => {
-    // "follow" lets an http target 302 into the private network without re-checking;
-    // "manual" + handleRedirects makes link-preview-js re-run resolveDNSHost per hop.
-    getLinkPreview.mockResolvedValue({ title: "t", description: "", images: [] });
-    await fetchMetadata("https://example.com");
-    expect(getLinkPreview).toHaveBeenCalledWith(
-      "https://example.com",
-      expect.objectContaining({ followRedirects: "manual", handleRedirects: expect.any(Function) }),
-    );
-  });
-
-  it("falls back to the hostname on a bot-challenge interstitial title", async () => {
-    getLinkPreview.mockResolvedValue({ title: "Just a moment...", description: "x", images: ["https://i/x"] });
-    expect(await fetchMetadata("https://www.protected.com/x")).toEqual({
-      title: "protected.com",
-      description: "",
-      image: "",
-    });
-  });
-
-  it("falls back to the hostname when there is no title", async () => {
-    getLinkPreview.mockResolvedValue({ description: "", images: [] });
-    expect(await fetchMetadata("https://www.example.com/x")).toEqual({
-      title: "example.com",
-      description: "",
-      image: "",
-    });
-  });
-
-  it("degrades to the hostname when the fetch throws (blocked/timeout)", async () => {
-    getLinkPreview.mockRejectedValue(new Error("blocked"));
-    const meta = await fetchMetadata("https://example.org/page");
-    expect(meta).toEqual({ title: "example.org", description: "", image: "" });
-  });
-
-  it("rejects a non-URL input before fetching", async () => {
-    await expect(fetchMetadata("not a url")).rejects.toBeInstanceOf(ZodError);
     expect(getLinkPreview).not.toHaveBeenCalled();
   });
 
   it("throws when the metadata limiter is exhausted", async () => {
     metaLimit.mockResolvedValue({ success: false });
-    await expect(fetchMetadata("https://example.com")).rejects.toThrow(/rate limit/i);
+    await expect(roundTrip("https://example.com")).rejects.toThrow(/rate limit/i);
     expect(getLinkPreview).not.toHaveBeenCalled();
   });
 });

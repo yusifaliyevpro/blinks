@@ -38,7 +38,11 @@ describe("loadVault", () => {
   });
 
   it("returns a current vault as is, without writing", async () => {
-    const data = { title: "T", links: [], settings: { previews: false, autoloadImages: false } };
+    const data = {
+      title: "T",
+      links: [],
+      settings: { previews: false, autoloadImages: false, metadataEndpoint: "", metadataKey: "" },
+    };
     stored = { ciphertext: JSON.stringify({ schema: SCHEMA_VERSION, ...data }), version: 7 };
     expect(await loadVault(session)).toEqual({ data, version: 7, isNew: false, upgrade: null });
     expect(putBlob).not.toHaveBeenCalled();
@@ -53,11 +57,15 @@ describe("loadVault", () => {
     expect(onUpgradeStart).toHaveBeenCalledWith({ from: 0, to: SCHEMA_VERSION });
     expect(JSON.parse(stored.ciphertext)).toMatchObject({
       schema: SCHEMA_VERSION,
-      settings: { previews: true, autoloadImages: true },
+      settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
     });
     expect(getBlob).toHaveBeenCalledTimes(2);
     expect(loaded).toEqual({
-      data: { title: "Old", links: [], settings: { previews: true, autoloadImages: true } },
+      data: {
+        title: "Old",
+        links: [],
+        settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+      },
       version: 4,
       isNew: false,
       upgrade: { from: 0, to: SCHEMA_VERSION },

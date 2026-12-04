@@ -28,7 +28,11 @@ vi.mock("@/lib/preferences", () => ({ loadBackendPreference, saveBackendPreferen
 vi.mock("@/lib/store", () => ({ getBlob }));
 vi.mock("sonner", () => ({ toast }));
 
-const MINE = { title: "Mine", links: [], settings: { previews: true, autoloadImages: true } };
+const MINE = {
+  title: "Mine",
+  links: [],
+  settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+};
 
 const FAKE_VAULT: Derived = {
   blobId: "b".repeat(64),
@@ -132,7 +136,11 @@ describe("PasswordScreen — unlock flow", () => {
     expect(saveSession).toHaveBeenCalledWith(FAKE_VAULT.blobId, FAKE_VAULT.encKeyBytes, FAKE_VAULT.writeToken, "redis");
     expect(onUnlock).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { title: "", links: [], settings: { previews: true, autoloadImages: true } },
+        data: {
+          title: "",
+          links: [],
+          settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+        },
         version: 0,
         session: {
           blobId: FAKE_VAULT.blobId,

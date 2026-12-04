@@ -29,7 +29,11 @@ vi.mock("@/components/password-screen", () => ({
       onClick={() =>
         onUnlock({
           session: { blobId: "x", key: {}, writeToken: "y", backend: "redis" },
-          data: { title: "Unlocked!", links: [], settings: { previews: true, autoloadImages: true } },
+          data: {
+            title: "Unlocked!",
+            links: [],
+            settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+          },
           version: 0,
         })
       }
@@ -59,7 +63,11 @@ const fakeSession: Session = {
 
 function loaded(title: string, over: Partial<Loaded> = {}): Loaded {
   return {
-    data: { title, links: [], settings: { previews: true, autoloadImages: true } },
+    data: {
+      title,
+      links: [],
+      settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
+    },
     version: 1,
     isNew: false,
     upgrade: null,

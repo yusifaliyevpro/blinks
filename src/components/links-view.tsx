@@ -4,8 +4,8 @@ import { AnimatePresence, domAnimation, LazyMotion } from "motion/react";
 import { startTransition, useEffect, useOptimistic, useRef, useState } from "react";
 import { FiCornerDownLeft, FiImage, FiLogOut } from "react-icons/fi";
 import { toast } from "sonner";
-import { fetchMetadata } from "@/lib/actions";
 import type { Session } from "@/lib/crypto";
+import { checkHealth, describeHealth, requestMetadata, usesCustomBackend } from "@/lib/metadata/client";
 import { putBlob } from "@/lib/store";
 import { emptyVault, type LinkItem, type VaultData, type VaultSettings } from "@/lib/types";
 import { canonicalKey, hostOf, isValidLink, normalizeUrl, stripFragment } from "@/lib/url-utils";
@@ -56,6 +56,18 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
   useEffect(() => {
     linksRef.current = links;
   }, [links]);
+
+  // Once per visit: warn early if the self-hosted metadata server isn't usable.
+  useEffect(() => {
+    const backend = settingsRef.current;
+    if (!usesCustomBackend(backend) || !backend.previews) return;
+    void checkHealth(backend).then((health) => {
+      if (health.state === "healthy") return;
+      toast.warning(`${describeHealth(health)}. New links will be saved without previews.`, {
+        id: "metadata-health",
+      });
+    });
+  }, []);
 
   // Enter with nothing interactive focused jumps back to the link input.
   useEffect(() => {
@@ -164,9 +176,9 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
       let meta = { title: "", description: "", image: "" };
       if (settingsRef.current.previews) {
         try {
-          meta = await fetchMetadata(stripFragment(url));
+          meta = await requestMetadata(settingsRef.current, stripFragment(url));
         } catch {
-          // fetchMetadata already degrades gracefully; ignore and use fallbacks.
+          // Backend down or rejected; the link is still saved, just without a preview.
         }
       } else {
         meta.title = hostOf(url);

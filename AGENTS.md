@@ -109,17 +109,35 @@ Playwright or a real browser. Two distinct flows, depending on the request:
   IndexedDB (`"local"`, `src/lib/local-store.ts`). Both honour the same version
   CAS + write-token contract, so the commit loop is backend-agnostic. `local-store`
   runs the CAS inside one `readwrite` transaction and requests
-  `navigator.storage.persist()` (it holds the only copy). **`fetchMetadata` still
-  needs the server even in local mode** — OG fetching can't run in the browser
-  (CORS + the SSRF guard), so offline it degrades to the hostname fallback.
+  `navigator.storage.persist()` (it holds the only copy). **Metadata still needs a
+  server even in local mode** (the default one or a self-hosted one): OG fetching
+  can't run in the browser (CORS + the SSRF guard), so offline it degrades to the
+  hostname fallback.
 - **Server actions — `src/lib/actions.ts` (`"use server"`).** `getBlob`, `putBlob`,
   `fetchMetadata`. All inputs zod-validated; per-IP rate-limited (IP from
   `x-vercel-forwarded-for` → `x-forwarded-for` → `x-real-ip`). `putBlob` uses an
   atomic Lua CAS (`scripts.ts`) — REST Redis has no `WATCH`, so the script is the
   atomic unit. When Redis isn't configured, `redis`/limiters are `null`:
   `getBlob`/`putBlob` throw (never called in local mode) and rate-limiting no-ops.
-  `fetchMetadata` uses link-preview-js with `net.ts`'s `resolvePublicHost` as an
-  **SSRF guard** (rejects private/loopback/link-local).
+  `fetchMetadata` takes and returns encrypted envelopes (see below).
+- **Link metadata — `src/lib/metadata/`.** `core.ts` (link-preview-js with
+  `net.ts`'s `resolvePublicHost` as an **SSRF guard**), `protocol.ts` (AES-GCM
+  envelopes from a shared 32-byte key, AAD binds op + direction + request IV,
+  timestamp bounds replays), `handler.ts` (server side), `client.ts` (browser:
+  one code path, transport is either the `fetchMetadata` action or `fetch` to the
+  user's own server; validates untrusted responses; never falls back to the
+  default backend). The default backend's key derives from the public KDF salt
+  (keeps links out of logs, not secret from the deployment). A self-hosted server
+  uses `settings.metadataKey`; possession of the key is the auth, nothing is sent.
+  **These four files (and `net.ts`) run unbuilt under Node in the Docker image**:
+  relative imports with `.ts` extensions, erasable TS only (no enums, no
+  parameter properties), no `@/` alias, no Next imports.
+- **Metadata server — `metadata-server/`.** Plain `node:http`, no framework,
+  `node server.ts`. Own `package.json` + `pnpm-lock.yaml` + `pnpm-workspace.yaml`
+  (standalone install for Docker). Image `ghcr.io/yusifaliyevpro/blinks-metadata-server`
+  built by `.github/workflows/metadata-server.yml`; bump its `package.json`
+  version to tag a release. CORS via `ALLOWED_ORIGINS` (default `*`, the key gates
+  use), answers Chrome's private-network preflight for `http://localhost`.
 - **Client UI.** `vault-app` (phase machine: checking → locked → unlocked; takes
   `redisAvailable` from the server) → `password-screen` or `links-view`.
   `password-screen` takes an email + password, shows a **Redis/Local segmented toggle** (only when Redis is
@@ -128,7 +146,11 @@ Playwright or a real browser. Two distinct flows, depending on the request:
   (`useOptimistic` + `startTransition`, conflict-retry). `link-card`, `vault-title`
   (debounced autosave), `logo` (animated eye).
 - **Security.** Static CSP in `next.config.ts` (needs `'wasm-unsafe-eval'` for the
-  Argon2id WASM; `'unsafe-eval'` dev-only). `noindex` headers + metadata. Env
+  Argon2id WASM; `'unsafe-eval'` dev-only). `connect-src` allows any `https:` plus
+  `http://localhost:*` / `http://127.0.0.1:*` for self-hosted metadata servers, or
+  only the origins in `NEXT_PUBLIC_METADATA_SERVER_ORIGINS` when set. Both the CSP
+  and the settings validation go through `metadata/origins.ts` so they never
+  disagree (CSP rejects IPv6 literals, so `[::1]` is unsupported). `noindex` headers + metadata. Env
   validated in `env.client.ts` / `env.server.ts`. **Never log URLs, ciphertext,
   passwords, or request bodies.**
 
@@ -140,6 +162,8 @@ as `redisAvailable` (from `env.server.ts`, passed through `page.tsx`) and gates 
 backend toggle. `NEXT_PUBLIC_KDF_SALT` (fixed, non-secret, must be identical
 everywhere or existing data becomes unreachable). `NEXT_PUBLIC_ALLOW_PASSWORD_MANAGERS`
 (`"true"` re-enables password managers on the password field; off by default).
+`NEXT_PUBLIC_METADATA_SERVER_ORIGINS` (optional, comma-separated origins; locks
+`connect-src` and the metadata server setting to them; build time).
 
 ## Design principles — keep this style in every session
 

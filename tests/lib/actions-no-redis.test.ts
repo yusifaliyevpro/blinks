@@ -14,6 +14,7 @@ vi.mock("next/headers", () => ({
 vi.mock("link-preview-js", () => ({ getLinkPreview }));
 
 const { getBlob, putBlob, fetchMetadata } = await import("@/lib/actions");
+const { defaultMetadataKey, openResponse, sealRequest } = await import("@/lib/metadata/protocol");
 
 const VALID_ID = "a".repeat(64);
 const VALID_PUT = { blobId: VALID_ID, ciphertext: "A".repeat(40), expectedVersion: 0, writeToken: "b".repeat(64) };
@@ -35,7 +36,9 @@ describe("blob actions without Redis", () => {
 describe("fetchMetadata without Redis", () => {
   it("still resolves metadata with rate limiting disabled", async () => {
     getLinkPreview.mockResolvedValue({ title: "Hello", description: "World", images: ["img"] });
-    expect(await fetchMetadata("https://example.com")).toEqual({
+    const key = await defaultMetadataKey(process.env.NEXT_PUBLIC_KDF_SALT ?? "");
+    const request = await sealRequest(key, "metadata", { url: "https://example.com" });
+    expect(await openResponse(key, "metadata", request.iv, await fetchMetadata(request))).toEqual({
       title: "Hello",
       description: "World",
       image: "img",

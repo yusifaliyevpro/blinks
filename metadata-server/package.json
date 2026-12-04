@@ -1,0 +1,17 @@
+{
+  "name": "blinks-metadata-server",
+  "version": "1.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "start": "node server.ts",
+    "generate-key": "node server.ts --generate-key"
+  },
+  "dependencies": {
+    "link-preview-js": "6.0.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

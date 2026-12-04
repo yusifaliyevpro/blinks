@@ -1,0 +1,30 @@
+# Metadata server behind Caddy, which gets a TLS certificate automatically.
+# 1. Point an A/AAAA record for your domain at this server (DNS only, no CDN proxy).
+# 2. Put DOMAIN and METADATA_KEY in a .env file next to this one.
+# 3. docker compose up -d
+
+services:
+  metadata:
+    image: ghcr.io/yusifaliyevpro/blinks-metadata-server:latest
+    restart: unless-stopped
+    environment:
+      METADATA_KEY: ${METADATA_KEY:?set METADATA_KEY in .env}
+      TRUST_PROXY: "true"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - metadata
+
+volumes:
+  caddy_data:

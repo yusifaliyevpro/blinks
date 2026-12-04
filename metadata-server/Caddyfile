@@ -1,0 +1,4 @@
+# No `log` directive, so Caddy keeps no access logs.
+{$DOMAIN} {
+	reverse_proxy metadata:8787
+}

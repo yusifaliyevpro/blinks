@@ -3,10 +3,17 @@ import { describe, expect, it, vi } from "vitest";
 import { SettingsDialog } from "@/components/settings-dialog";
 import type { VaultSettings } from "@/lib/types";
 
+vi.mock("@/lib/actions", () => ({}));
+
 type OnSave = (patch: Partial<VaultSettings>) => Promise<void>;
 
 function renderDialog(settings: Partial<VaultSettings> = {}, onSave = vi.fn<OnSave>().mockResolvedValue(undefined)) {
-  render(<SettingsDialog settings={{ previews: true, autoloadImages: true, ...settings }} onSave={onSave} />);
+  render(
+    <SettingsDialog
+      settings={{ previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "", ...settings }}
+      onSave={onSave}
+    />,
+  );
   return { onSave };
 }
 
@@ -20,7 +27,7 @@ describe("SettingsDialog", () => {
   });
 
   it("reflects the vault's settings in its switches", () => {
-    renderDialog({ previews: false, autoloadImages: true });
+    renderDialog({ previews: false, autoloadImages: true, metadataEndpoint: "", metadataKey: "" });
     expect(screen.getByRole("switch", { name: /link previews/i, hidden: true })).toHaveAttribute(
       "aria-checked",
       "false",

@@ -12,6 +12,9 @@ const migrations: ReadonlyArray<(vault: RawVault) => RawVault> = [
   // 1 → 2: load preview images automatically on open.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- v1 always has a settings object
   (v) => ({ ...v, settings: { ...(v.settings as object), autoloadImages: true } }),
+  // 2 → 3: self-hosted metadata server (empty endpoint = the default backend).
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- v2 always has a settings object
+  (v) => ({ ...v, settings: { ...(v.settings as object), metadataEndpoint: "", metadataKey: "" } }),
 ];
 
 export const SCHEMA_VERSION = migrations.length;
@@ -29,7 +32,12 @@ const linkSchema = z.object({
 const vaultSchema = z.object({
   title: z.string(),
   links: z.array(linkSchema),
-  settings: z.object({ previews: z.boolean(), autoloadImages: z.boolean() }),
+  settings: z.object({
+    previews: z.boolean(),
+    autoloadImages: z.boolean(),
+    metadataEndpoint: z.string(),
+    metadataKey: z.string(),
+  }),
 });
 
 export class VaultError extends Error {

@@ -1,0 +1,55 @@
+name: Metadata server image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "metadata-server/**"
+      - "src/lib/metadata/**"
+      - "src/lib/net.ts"
+      - ".github/workflows/metadata-server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: Build and push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Read version
+        id: version
+        run: echo "version=$(jq -r .version metadata-server/package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: metadata-server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/yusifaliyevpro/blinks-metadata-server:latest
+            ghcr.io/yusifaliyevpro/blinks-metadata-server:${{ steps.version.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Self-hosted link metadata server for Blinks
+            org.opencontainers.image.licenses=AGPL-3.0-only

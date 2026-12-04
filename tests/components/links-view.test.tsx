@@ -17,7 +17,14 @@ type PutInput = { blobId: string; ciphertext: string; expectedVersion: number; w
 
 const fetchMetadata = vi.hoisted(() => vi.fn<(url: string) => Promise<Meta>>());
 const putBlob = vi.hoisted(() => vi.fn<(backend: Backend, input: PutInput) => Promise<PutResult>>());
-vi.mock("@/lib/actions", () => ({ fetchMetadata }));
+vi.mock("@/lib/actions", () => ({}));
+// The transport is covered in tests/lib; here only the URL that leaves matters.
+vi.mock("@/lib/metadata/client", () => ({
+  requestMetadata: (_settings: unknown, url: string) => fetchMetadata(url),
+  checkHealth: vi.fn<() => Promise<unknown>>(),
+  describeHealth: () => "",
+  usesCustomBackend: (s: { metadataEndpoint: string }) => s.metadataEndpoint !== "",
+}));
 vi.mock("@/lib/store", () => ({ putBlob }));
 
 // Make the "ciphertext" a transparent JSON round-trip so a commit's payload can
@@ -55,7 +62,7 @@ function renderView(props: ViewProps = {}) {
       initialData={{
         title: props.initialTitle ?? "T",
         links: props.initialLinks ?? [],
-        settings: { previews: true, autoloadImages: true, ...props.settings },
+        settings: { previews: true, autoloadImages: true, metadataEndpoint: "", metadataKey: "", ...props.settings },
       }}
       initialVersion={props.initialVersion ?? 0}
       onLogout={onLogout}
@@ -305,7 +312,7 @@ describe("LinksView — link previews setting", () => {
     expect(lastCommitted()).toMatchObject({
       title: "T",
       links: [expect.objectContaining({ id: "1" })],
-      settings: { previews: false, autoloadImages: true },
+      settings: { previews: false, autoloadImages: true, metadataEndpoint: "", metadataKey: "" },
     });
   });
 });
@@ -323,7 +330,10 @@ describe("LinksView — preview images", () => {
   });
 
   it("opens with images hidden when autoload is off, until the button loads them", () => {
-    renderView({ initialLinks: [withImage], settings: { autoloadImages: false } });
+    renderView({
+      initialLinks: [withImage],
+      settings: { autoloadImages: false, metadataEndpoint: "", metadataKey: "" },
+    });
     expect(document.querySelector("li img")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Load preview images" }));

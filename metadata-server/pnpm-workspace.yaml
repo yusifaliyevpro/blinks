@@ -1,0 +1,7 @@
+# Standalone install for the Docker image, with the same supply-chain policy as the app.
+saveExact: true
+engineStrict: true
+minimumReleaseAge: 1440
+trustPolicy: "no-downgrade"
+overrides:
+  undici: ^8.12.2
