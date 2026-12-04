@@ -73,7 +73,7 @@ export function SettingsDialog({ settings, onSave }: SettingsDialogProps) {
             </button>
           </div>
 
-          <div className="themed-scroll flex-1 overflow-y-auto overscroll-contain px-6 pt-3 pb-8 sm:px-8">
+          <div className="themed-scroll flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 pt-3 pb-8 sm:px-8">
             <SettingsSection title="Privacy">
               <SwitchRow
                 label="Link previews"

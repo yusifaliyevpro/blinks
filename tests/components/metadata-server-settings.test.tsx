@@ -89,6 +89,13 @@ describe("MetadataServerSettings — local server", () => {
     );
   });
 
+  it("keeps the port field narrow so the key field beside it fits (no w-full fighting w-24)", () => {
+    renderSettings({ localServerEnabled: true });
+    const port = screen.getByRole("textbox", { name: /local server port/i });
+    expect(port).toHaveClass("w-24");
+    expect(port).not.toHaveClass("w-full");
+  });
+
   it("keeps only digits in the port field", () => {
     renderSettings({ localServerEnabled: true });
     const port = screen.getByRole("textbox", { name: /local server port/i });

@@ -26,7 +26,7 @@ type Tone = "muted" | "ok" | "error";
 type StatusLine = { text: string; tone: Tone } | null;
 
 const inputClass =
-  "w-full rounded-lg border border-border bg-bg/40 px-3 py-2 text-sm text-text transition-colors outline-none placeholder:text-muted/70 focus:border-accent/70";
+  "rounded-lg border border-border bg-bg/40 px-3 py-2 text-sm text-text transition-colors outline-none placeholder:text-muted/70 focus:border-accent/70";
 
 const iconButton =
   "flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-text focus:outline-none";
@@ -171,7 +171,7 @@ export function MetadataServerSettings({ settings, onSave }: Props) {
           placeholder="Default Blinks server"
           value={endpoint}
           onChange={(e) => setEndpoint(e.target.value)}
-          className={inputClass}
+          className={`${inputClass} w-full`}
         />
         {custom && <KeyInput label="Metadata server key" value={key} onChange={setKey} />}
         {customStatus && <Status line={customStatus} />}
@@ -252,7 +252,7 @@ function KeyInput({ label, value, onChange }: { label: string; value: string; on
         placeholder="Key (METADATA_KEY)"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`${inputClass} pr-28 font-mono placeholder:font-sans`}
+        className={`${inputClass} w-full pr-28 font-mono placeholder:font-sans`}
       />
       <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
         <button
