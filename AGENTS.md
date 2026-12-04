@@ -133,7 +133,10 @@ Playwright or a real browser. Two distinct flows, depending on the request:
   `http://localhost:<port>`, own key): probed on open and when its settings
   change, tried first while healthy, and skipped for the rest of the visit after
   one failure (then the configured backend, which may be the default).
-  **These four files (and `net.ts`) run unbuilt under Node in the Docker image**:
+  `sanitize.ts` trims fields and keeps only http(s) image URLs (pages can offer
+  embedded `data:` images), on the server and again in the browser.
+  **`core.ts`, `protocol.ts`, `handler.ts`, `sanitize.ts` (and `net.ts`) run
+  unbuilt under Node in the Docker image** (add any new one to the Dockerfile):
   relative imports with `.ts` extensions, erasable TS only (no enums, no
   parameter properties), no `@/` alias, no Next imports.
 - **Metadata server — `metadata-server/`.** Plain `node:http`, no framework,

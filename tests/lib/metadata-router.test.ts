@@ -16,6 +16,7 @@ vi.mock("@/lib/metadata/client", async (importOriginal) => ({
 }));
 
 const { createMetadataRouter } = await import("@/lib/metadata/router");
+const { MetadataBackendError } = await import("@/lib/metadata/client");
 
 const LOCAL = "http://localhost:8787";
 const meta = (title: string): LinkMetadata => ({ title, description: "", image: "" });
@@ -87,7 +88,7 @@ describe("createMetadataRouter", () => {
     expect(await router.fetch(settings(), "https://one.com")).toEqual(meta("local"));
 
     requestMetadata.mockImplementation(async (b) => {
-      if (b.metadataEndpoint === LOCAL) throw new Error("unreachable");
+      if (b.metadataEndpoint === LOCAL) throw new MetadataBackendError("unreachable");
       return meta("configured");
     });
     expect(await router.fetch(settings(), "https://two.com")).toEqual(meta("configured"));
@@ -95,6 +96,28 @@ describe("createMetadataRouter", () => {
 
     expect(usedLocal()).toBe(2); // one success, one failure, then never again
     expect(checkHealth).toHaveBeenCalledOnce();
+  });
+
+  it("keeps using the local server after one page's preview fails (only that link falls back)", async () => {
+    const router = createMetadataRouter();
+    requestMetadata.mockImplementation(async (b, url) => {
+      if (b.metadataEndpoint === LOCAL && url === "https://odd.example") throw new MetadataBackendError("incompatible");
+      return meta(b.metadataEndpoint === LOCAL ? "local" : "configured");
+    });
+
+    expect(await router.fetch(settings(), "https://odd.example")).toEqual(meta("configured"));
+    expect(await router.fetch(settings(), "https://next.example")).toEqual(meta("local"));
+  });
+
+  it("drops the local server for the visit when it rejects the key", async () => {
+    const router = createMetadataRouter();
+    requestMetadata.mockImplementation(async (b) => {
+      if (b.metadataEndpoint === LOCAL) throw new MetadataBackendError("bad-key");
+      return meta("configured");
+    });
+    await router.fetch(settings(), "https://one.example");
+    await router.fetch(settings(), "https://two.example");
+    expect(usedLocal()).toBe(1);
   });
 
   it("falls back to the configured custom server, not only the default", async () => {

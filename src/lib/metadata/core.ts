@@ -4,6 +4,7 @@
 import { getLinkPreview } from "link-preview-js";
 import { resolvePublicHost, USER_AGENT } from "../net.ts";
 import type { LinkMetadata } from "../types.ts";
+import { firstImageUrl, sanitizeMetadata } from "./sanitize.ts";
 
 export function isFetchableUrl(url: string): boolean {
   if (url.length > 2048) return false;
@@ -52,9 +53,9 @@ export async function getMetadata(url: string): Promise<LinkMetadata> {
 
     const title = rawTitle || fallbackTitle(url);
     const description = "description" in preview ? (preview.description ?? "") : "";
-    const image = "images" in preview && preview.images.length > 0 ? preview.images[0] : "";
+    const image = "images" in preview ? firstImageUrl(preview.images) : "";
 
-    return { title, description, image };
+    return sanitizeMetadata({ title, description, image });
   } catch {
     // Unreachable / blocked / timed out — degrade gracefully, never leak why.
     return { title: fallbackTitle(url), description: "", image: "" };

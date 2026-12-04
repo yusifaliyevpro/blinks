@@ -65,6 +65,35 @@ describe("getMetadata", () => {
   });
 });
 
+describe("getMetadata — page quirks (e.g. Instagram serving an embedded logo)", () => {
+  const dataImage = `data:image/png;base64,${"A".repeat(15_000)}`;
+
+  it("skips data: URI images and picks the first real http(s) image", async () => {
+    getLinkPreview.mockResolvedValue({
+      title: "T",
+      description: "",
+      images: [dataImage, "https://cdn.example/og.png"],
+    });
+    expect((await getMetadata("https://example.com")).image).toBe("https://cdn.example/og.png");
+  });
+
+  it("returns no image when the page only has embedded ones, but keeps the title", async () => {
+    getLinkPreview.mockResolvedValue({ title: "Instagram", description: "", images: [dataImage] });
+    expect(await getMetadata("https://www.instagram.com/someone")).toEqual({
+      title: "Instagram",
+      description: "",
+      image: "",
+    });
+  });
+
+  it("trims an oversized title and description instead of storing them whole", async () => {
+    getLinkPreview.mockResolvedValue({ title: "t".repeat(5000), description: "d".repeat(50_000), images: [] });
+    const meta = await getMetadata("https://example.com");
+    expect(meta.title.length).toBeLessThanOrEqual(300);
+    expect(meta.description.length).toBeLessThanOrEqual(1000);
+  });
+});
+
 describe("isFetchableUrl", () => {
   it("accepts http(s) URLs only", () => {
     expect(isFetchableUrl("https://a.com/x")).toBe(true);

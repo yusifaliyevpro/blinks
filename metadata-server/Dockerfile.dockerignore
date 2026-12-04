@@ -7,3 +7,4 @@
 !src/lib/metadata/core.ts
 !src/lib/metadata/handler.ts
 !src/lib/metadata/protocol.ts
+!src/lib/metadata/sanitize.ts

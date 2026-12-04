@@ -35,13 +35,13 @@ describe("blob actions without Redis", () => {
 
 describe("fetchMetadata without Redis", () => {
   it("still resolves metadata with rate limiting disabled", async () => {
-    getLinkPreview.mockResolvedValue({ title: "Hello", description: "World", images: ["img"] });
+    getLinkPreview.mockResolvedValue({ title: "Hello", description: "World", images: ["https://cdn.example/img.png"] });
     const key = await defaultMetadataKey(process.env.NEXT_PUBLIC_KDF_SALT ?? "");
     const request = await sealRequest(key, "metadata", { url: "https://example.com" });
     expect(await openResponse(key, "metadata", request.iv, await fetchMetadata(request))).toEqual({
       title: "Hello",
       description: "World",
-      image: "img",
+      image: "https://cdn.example/img.png",
     });
   });
 });

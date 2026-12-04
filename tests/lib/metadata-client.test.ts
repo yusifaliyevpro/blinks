@@ -79,6 +79,28 @@ describe("requestMetadata", () => {
     expect(fetchViaDefault).not.toHaveBeenCalled();
   });
 
+  it("keeps the preview when a server sends an oversized or embedded image (drops just the image)", async () => {
+    const { openRequest, sealResponse } = await import("@/lib/metadata/protocol");
+    fetchMock.mockImplementation(async (_input, init) => {
+      const { iv } = await openRequest(
+        serverKey,
+        "metadata",
+        JSON.parse(typeof init.body === "string" ? init.body : "null"),
+      );
+      return Response.json(
+        await sealResponse(serverKey, "metadata", iv, {
+          title: "t".repeat(5000),
+          description: "Desc",
+          image: `data:image/png;base64,${"A".repeat(15_000)}`,
+        }),
+      );
+    });
+    const meta = await requestMetadata(custom, "https://www.instagram.com/someone");
+    expect(meta.image).toBe("");
+    expect(meta.description).toBe("Desc");
+    expect(meta.title.length).toBeLessThanOrEqual(300);
+  });
+
   it("drops a non-http(s) image URL from an untrusted server", async () => {
     getLinkPreview.mockResolvedValue({ title: "T", description: "", images: ["javascript:alert(1)"] });
     expect((await requestMetadata(custom, "https://a.com")).image).toBe("");

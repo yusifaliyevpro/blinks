@@ -16,13 +16,14 @@ import {
   type Envelope,
   type Operation,
 } from "./protocol";
+import { sanitizeMetadata } from "./sanitize";
 
 type BackendSettings = Pick<VaultSettings, "metadataEndpoint" | "metadataKey">;
 
 export type HealthState = "healthy" | "unreachable" | "bad-key" | "incompatible" | "invalid-url" | "invalid-key";
 export type Health = { state: HealthState; version?: string };
 
-class BackendError extends Error {
+export class MetadataBackendError extends Error {
   state: HealthState;
   constructor(state: HealthState) {
     super(state);
@@ -65,23 +66,10 @@ export function usesCustomBackend(settings: BackendSettings): boolean {
   return settings.metadataEndpoint !== "";
 }
 
-const responseSchema = z.object({
-  title: z.string().check(z.maxLength(2000)),
-  description: z.string().check(z.maxLength(10_000)),
-  image: z.string().check(z.maxLength(4096)),
-});
+// Types only: lengths and image URLs are fixed up by sanitizeMetadata, not rejected.
+const responseSchema = z.object({ title: z.string(), description: z.string(), image: z.string() });
 
 const healthSchema = z.object({ ok: z.literal(true), api: z.number(), version: z.string().check(z.maxLength(64)) });
-
-// A custom server is untrusted: only an http(s) image URL may reach an <img>.
-function safeImage(url: string): string {
-  try {
-    const { protocol } = new URL(url);
-    return protocol === "https:" || protocol === "http:" ? url : "";
-  } catch {
-    return "";
-  }
-}
 
 let defaultKey: Promise<CryptoKey> | undefined;
 
@@ -94,9 +82,9 @@ async function call(settings: BackendSettings, op: Operation, body: Record<strin
   }
 
   const base = normalizeEndpoint(settings.metadataEndpoint);
-  if (!base) throw new BackendError("invalid-url");
+  if (!base) throw new MetadataBackendError("invalid-url");
   const raw = decodeMetadataKey(settings.metadataKey);
-  if (!raw) throw new BackendError("invalid-key");
+  if (!raw) throw new MetadataBackendError("invalid-key");
   const key = await importMetadataKey(raw);
   const request = await sealRequest(key, op, body);
 
@@ -112,21 +100,21 @@ async function call(settings: BackendSettings, op: Operation, body: Record<strin
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch {
-    throw new BackendError("unreachable");
+    throw new MetadataBackendError("unreachable");
   }
-  if (res.status === 401) throw new BackendError("bad-key");
-  if (!res.ok) throw new BackendError(res.status === 404 ? "incompatible" : "unreachable");
+  if (res.status === 401) throw new MetadataBackendError("bad-key");
+  if (!res.ok) throw new MetadataBackendError(res.status === 404 ? "incompatible" : "unreachable");
 
   let envelope: Envelope;
   try {
     envelope = await res.json();
   } catch {
-    throw new BackendError("incompatible");
+    throw new MetadataBackendError("incompatible");
   }
   try {
     return await openResponse(key, op, request.iv, envelope);
   } catch {
-    throw new BackendError("incompatible");
+    throw new MetadataBackendError("incompatible");
   }
 }
 
@@ -134,8 +122,9 @@ async function call(settings: BackendSettings, op: Operation, body: Record<strin
 // Never retries through the default backend, which would expose the link.
 export async function requestMetadata(settings: BackendSettings, url: string): Promise<LinkMetadata> {
   const parsed = responseSchema.safeParse(await call(settings, "metadata", { url }));
-  if (!parsed.success) throw new BackendError("incompatible");
-  return { ...parsed.data, image: safeImage(parsed.data.image) };
+  if (!parsed.success) throw new MetadataBackendError("incompatible");
+  // A self-hosted server is untrusted: only a sane http(s) image URL may reach an <img>.
+  return sanitizeMetadata(parsed.data);
 }
 
 export async function checkHealth(settings: BackendSettings): Promise<Health> {
@@ -145,7 +134,7 @@ export async function checkHealth(settings: BackendSettings): Promise<Health> {
     if (!parsed.success || parsed.data.api !== METADATA_API_VERSION) return { state: "incompatible" };
     return { state: "healthy", version: parsed.data.version };
   } catch (err) {
-    return { state: err instanceof BackendError ? err.state : "unreachable" };
+    return { state: err instanceof MetadataBackendError ? err.state : "unreachable" };
   }
 }
 

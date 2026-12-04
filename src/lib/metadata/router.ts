@@ -2,7 +2,11 @@
 // configured one. Once the local server fails, the rest of the visit skips it.
 
 import type { LinkMetadata, VaultSettings } from "../types";
-import { checkHealth, localBackend, requestMetadata } from "./client";
+import { checkHealth, localBackend, MetadataBackendError, requestMetadata } from "./client";
+
+function isServerDown(err: unknown): boolean {
+  return !(err instanceof MetadataBackendError) || err.state === "unreachable" || err.state === "bad-key";
+}
 
 export type MetadataRouter = {
   // Checks the local server again only if its settings changed since the last probe.
@@ -28,8 +32,10 @@ export function createMetadataRouter(): MetadataRouter {
     if (local && (await localReady)) {
       try {
         return await requestMetadata(local, url);
-      } catch {
-        localReady = Promise.resolve(false);
+      } catch (err) {
+        // Only a server that's gone (or rejects the key) is skipped for the visit; one
+        // odd page shouldn't send every later link elsewhere.
+        if (isServerDown(err)) localReady = Promise.resolve(false);
       }
     }
     return requestMetadata(settings, url);
