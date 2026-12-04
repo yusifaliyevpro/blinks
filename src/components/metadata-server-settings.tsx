@@ -5,6 +5,7 @@ import { FiCheck, FiCopy, FiEye, FiEyeOff, FiLoader, FiRefreshCw } from "react-i
 import { checkHealth, describeHealth, normalizeEndpoint, type Health } from "@/lib/metadata/client";
 import { decodeMetadataKey, generateMetadataKey } from "@/lib/metadata/protocol";
 import type { VaultSettings } from "@/lib/types";
+import { SettingsSection } from "./settings-section";
 
 const DOCS_URL = "https://github.com/yusifaliyevpro/blinks/tree/main/metadata-server";
 
@@ -20,6 +21,9 @@ function localProblem(endpoint: string, key: string): Health | null {
   if (!decodeMetadataKey(key)) return { state: "invalid-key" };
   return null;
 }
+
+const inputClass =
+  "w-full rounded-lg border border-border bg-bg/40 px-3 py-2 text-sm text-text transition-colors outline-none placeholder:text-muted/70 focus:border-accent/70";
 
 const iconButton =
   "flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-text focus:outline-none";
@@ -92,116 +96,111 @@ export function MetadataServerSettings({ settings, onSave }: Props) {
   }
 
   return (
-    <div className="space-y-4 px-4 py-4">
-      <p className="text-xs leading-relaxed text-muted">
-        Link previews are fetched by the default Blinks server, which sees each link (encrypted in transit and never
-        stored). Run your own metadata server and your links never reach it.{" "}
+    <SettingsSection
+      title="Metadata server"
+      aside={
         <a
           href={DOCS_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-text underline decoration-border underline-offset-2 transition-colors hover:decoration-accent"
+          className="text-xs text-muted transition-colors hover:text-text"
         >
-          How to run one
+          Setup guide
         </a>
-      </p>
-
-      <label className="block">
-        <span className="mb-1.5 block text-xs text-muted">Server URL</span>
+      }
+    >
+      <div className="space-y-2.5 py-3.5">
         <input
           type="url"
           inputMode="url"
           autoComplete="off"
           spellCheck={false}
+          aria-label="Metadata server URL"
           placeholder="Default Blinks server"
           value={endpoint}
           onChange={(e) => setEndpoint(e.target.value)}
-          className="w-full rounded-lg border border-border bg-panel px-3 py-2 text-sm text-text transition-colors outline-none placeholder:text-muted/70 focus:border-accent/70"
+          className={inputClass}
         />
-      </label>
 
-      <label className="block">
-        <span className="mb-1.5 block text-xs text-muted">Key (the same METADATA_KEY your server uses)</span>
-        <div className="relative">
-          <input
-            type={showKey ? "text" : "password"}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="43-character key"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            className="w-full rounded-lg border border-border bg-panel py-2 pr-28 pl-3 font-mono text-sm text-text transition-colors outline-none placeholder:font-sans placeholder:text-muted/70 focus:border-accent/70"
-          />
-          <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setShowKey((s) => !s)}
-              aria-label={showKey ? "Hide key" : "Show key"}
-              title={showKey ? "Hide key" : "Show key"}
-              className={iconButton}
-            >
-              {showKey ? <FiEyeOff className="h-4 w-4" /> : <FiEye className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={copyKey}
-              aria-label="Copy key"
-              title={copied ? "Copied" : "Copy key"}
-              className={iconButton}
-            >
-              {copied ? <FiCheck className="h-4 w-4 text-accent" /> : <FiCopy className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={generate}
-              aria-label="Generate key"
-              title="Generate a new key"
-              className={iconButton}
-            >
-              <FiRefreshCw className="h-4 w-4" />
-            </button>
+        {custom && (
+          <div className="relative">
+            <input
+              type={showKey ? "text" : "password"}
+              autoComplete="off"
+              spellCheck={false}
+              aria-label="Metadata server key"
+              placeholder="Key (METADATA_KEY)"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              className={`${inputClass} pr-28 font-mono placeholder:font-sans`}
+            />
+            <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setShowKey((s) => !s)}
+                aria-label={showKey ? "Hide key" : "Show key"}
+                title={showKey ? "Hide key" : "Show key"}
+                className={iconButton}
+              >
+                {showKey ? <FiEyeOff className="h-4 w-4" /> : <FiEye className="h-4 w-4" />}
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={copyKey}
+                aria-label="Copy key"
+                title={copied ? "Copied" : "Copy key"}
+                className={iconButton}
+              >
+                {copied ? <FiCheck className="h-4 w-4 text-accent" /> : <FiCopy className="h-4 w-4" />}
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={generate}
+                aria-label="Generate key"
+                title="Generate a new key"
+                className={iconButton}
+              >
+                <FiRefreshCw className="h-4 w-4" />
+              </button>
+            </div>
           </div>
-        </div>
-      </label>
+        )}
 
-      <div className="flex items-center justify-between gap-4 pt-1">
-        <Status custom={custom} health={health} />
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={!canSave}
-          className="shrink-0 rounded-lg border border-accent/50 bg-accent/15 px-3.5 py-1.5 text-xs font-medium text-text transition-colors hover:bg-accent/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:border-border disabled:bg-transparent disabled:text-muted"
-        >
-          {saving ? "Saving" : "Save"}
-        </button>
+        {(custom || dirty) && (
+          <div className="flex min-h-8 items-center justify-between gap-4">
+            {custom ? <Status health={health} /> : <span />}
+            {dirty && (
+              <button
+                type="button"
+                onClick={() => void save()}
+                disabled={!canSave}
+                className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs text-text transition-colors hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:text-muted disabled:hover:bg-transparent"
+              >
+                {saving ? "Saving" : "Save"}
+              </button>
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </SettingsSection>
   );
 }
 
-function Status({ custom, health }: { custom: boolean; health: Health | null }) {
-  if (!custom) {
-    return (
-      <p className="flex min-w-0 items-center gap-2 text-xs text-muted">
-        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-muted/60" />
-        Using the default Blinks server
-      </p>
-    );
-  }
+function Status({ health }: { health: Health | null }) {
   if (!health) {
     return (
       <p role="status" className="flex min-w-0 items-center gap-2 text-xs text-muted">
         <FiLoader className="h-3 w-3 shrink-0 animate-spin" />
-        Checking server
+        Checking
       </p>
     );
   }
   const ok = health.state === "healthy";
   return (
-    <p role="status" className={`flex min-w-0 items-center gap-2 text-xs ${ok ? "text-text" : "text-red-400"}`}>
+    <p role="status" className={`flex min-w-0 items-center gap-2 text-xs ${ok ? "text-muted" : "text-red-400"}`}>
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${ok ? "bg-accent" : "bg-red-500/80"}`} />
       <span className="truncate">{describeHealth(health)}</span>
     </p>

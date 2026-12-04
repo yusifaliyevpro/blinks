@@ -32,7 +32,7 @@ describe("SettingsDialog", () => {
       "aria-checked",
       "false",
     );
-    expect(screen.getByRole("switch", { name: /load images automatically/i, hidden: true })).toHaveAttribute(
+    expect(screen.getByRole("switch", { name: /load images on open/i, hidden: true })).toHaveAttribute(
       "aria-checked",
       "true",
     );
@@ -41,7 +41,7 @@ describe("SettingsDialog", () => {
   it("saves only the changed setting", async () => {
     const { onSave } = renderDialog();
     await act(async () => {
-      fireEvent.click(screen.getByRole("switch", { name: /load images automatically/i, hidden: true }));
+      fireEvent.click(screen.getByRole("switch", { name: /load images on open/i, hidden: true }));
     });
     expect(onSave).toHaveBeenCalledWith({ autoloadImages: false });
   });

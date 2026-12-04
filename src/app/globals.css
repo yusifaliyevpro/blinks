@@ -88,6 +88,30 @@ html::-webkit-scrollbar-thumb:hover {
   background: var(--color-muted);
 }
 
+/* The same pill inside scrollable panels such as the settings dialog. */
+.themed-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+
+.themed-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.themed-scroll::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 9999px;
+  border: 2px solid var(--color-panel);
+}
+
+.themed-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted);
+}
+
+/* A modal is open: freeze the page behind it. The reserved gutter keeps layout still. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 ::selection {
   background: color-mix(in oklab, var(--color-accent) 35%, transparent);
 }
