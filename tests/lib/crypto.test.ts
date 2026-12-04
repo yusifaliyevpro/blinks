@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearSession,
   decryptJSON,
-  decryptVault,
   deriveVault,
   encryptJSON,
   generatePassword,
@@ -82,16 +81,17 @@ describe("encryptJSON / decryptJSON", () => {
     expect(back).toEqual(value);
   });
 
-  it("round-trips a full VaultData payload via decryptVault", async () => {
+  it("round-trips a full VaultData payload via decryptJSON", async () => {
     const data: VaultData = {
       title: "My links",
       links: [
         { id: "1", url: "https://example.com", title: "Example", description: "d", image: "", createdAt: 1 },
         { id: "2", url: "https://test.org/x", title: "Test", description: "", image: "https://i/x.png", createdAt: 2 },
       ],
+      settings: { previews: true },
     };
     const ct = await encryptJSON(vaultA.key, data);
-    expect(await decryptVault(vaultA.key, ct)).toEqual(data);
+    expect(await decryptJSON(vaultA.key, ct)).toEqual(data);
   });
 
   it("produces base64 output (iv || ciphertext)", async () => {
@@ -119,11 +119,11 @@ describe("encryptJSON / decryptJSON", () => {
       image: "",
       createdAt: i,
     }));
-    const data: VaultData = { title: "big", links };
+    const data: VaultData = { title: "big", links, settings: { previews: true } };
     const ct = await encryptJSON(vaultA.key, data);
     // gzip should keep the blob far smaller than the raw JSON of repetitive text.
     expect(atob(ct).length).toBeLessThan(JSON.stringify(data).length);
-    expect(await decryptVault(vaultA.key, ct)).toEqual(data);
+    expect(await decryptJSON(vaultA.key, ct)).toEqual(data);
   });
 
   it("round-trips unicode content intact", async () => {

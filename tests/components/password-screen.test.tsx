@@ -1,15 +1,14 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PasswordScreen } from "@/components/password-screen";
+import { SCHEMA_VERSION } from "@/lib/migrations";
 
 type Backend = "redis" | "local";
 type Derived = { blobId: string; key: CryptoKey; writeToken: string; encKeyBytes: Uint8Array };
 
 const deriveVault = vi.hoisted(() => vi.fn<(email: string, password: string) => Promise<Derived>>());
 const normalizeEmail = vi.hoisted(() => vi.fn<(email: string) => string>((e) => e.trim().toLowerCase()));
-const decryptVault = vi.hoisted(() =>
-  vi.fn<(key: CryptoKey, ct: string) => Promise<{ title: string; links: unknown[] }>>(),
-);
+const decryptJSON = vi.hoisted(() => vi.fn<(key: CryptoKey, ct: string) => Promise<unknown>>());
 const generatePassword = vi.hoisted(() => vi.fn<(length?: number) => string>());
 const saveSession = vi.hoisted(() =>
   vi.fn<(blobId: string, encKeyBytes: Uint8Array, writeToken: string, backend: Backend) => void>(),
@@ -24,10 +23,12 @@ const toast = vi.hoisted(() =>
   Object.assign(vi.fn<(message: string) => void>(), { error: vi.fn<(message: string) => void>() }),
 );
 
-vi.mock("@/lib/crypto", () => ({ deriveVault, decryptVault, generatePassword, normalizeEmail, saveSession }));
+vi.mock("@/lib/crypto", () => ({ deriveVault, decryptJSON, generatePassword, normalizeEmail, saveSession }));
 vi.mock("@/lib/preferences", () => ({ loadBackendPreference, saveBackendPreference }));
 vi.mock("@/lib/store", () => ({ getBlob }));
 vi.mock("sonner", () => ({ toast }));
+
+const MINE = { title: "Mine", links: [], settings: { previews: true } };
 
 const FAKE_VAULT: Derived = {
   blobId: "b".repeat(64),
@@ -131,8 +132,7 @@ describe("PasswordScreen — unlock flow", () => {
     expect(saveSession).toHaveBeenCalledWith(FAKE_VAULT.blobId, FAKE_VAULT.encKeyBytes, FAKE_VAULT.writeToken, "redis");
     expect(onUnlock).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "",
-        links: [],
+        data: { title: "", links: [], settings: { previews: true } },
         version: 0,
         session: {
           blobId: FAKE_VAULT.blobId,
@@ -142,12 +142,12 @@ describe("PasswordScreen — unlock flow", () => {
         },
       }),
     );
-    expect(decryptVault).not.toHaveBeenCalled();
+    expect(decryptJSON).not.toHaveBeenCalled();
   });
 
   it("decrypts and unlocks an existing vault", async () => {
     getBlob.mockResolvedValue({ ciphertext: "ct", version: 4 });
-    decryptVault.mockResolvedValue({ title: "Mine", links: [{ id: "1" }] });
+    decryptJSON.mockResolvedValue({ schema: SCHEMA_VERSION, ...MINE });
     const { onUnlock, input } = renderScreen();
 
     fill(GOOD_PW);
@@ -155,13 +155,13 @@ describe("PasswordScreen — unlock flow", () => {
       fireEvent.submit(input.closest("form")!);
     });
 
-    expect(decryptVault).toHaveBeenCalledWith(FAKE_VAULT.key, "ct");
-    expect(onUnlock).toHaveBeenCalledWith(expect.objectContaining({ title: "Mine", links: [{ id: "1" }], version: 4 }));
+    expect(decryptJSON).toHaveBeenCalledWith(FAKE_VAULT.key, "ct");
+    expect(onUnlock).toHaveBeenCalledWith(expect.objectContaining({ data: MINE, version: 4 }));
   });
 
   it("shakes and clears the field on a wrong password (decrypt throws)", async () => {
     getBlob.mockResolvedValue({ ciphertext: "ct", version: 1 });
-    decryptVault.mockRejectedValue(new Error("auth failure"));
+    decryptJSON.mockRejectedValue(new Error("auth failure"));
     const { onUnlock, input } = renderScreen();
 
     fill("wrongpassword");

@@ -24,7 +24,7 @@ vi.mock("@/lib/store", () => ({ putBlob }));
 // be inspected directly, and conflict-rebasing can decrypt it back.
 vi.mock("@/lib/crypto", () => ({
   encryptJSON: vi.fn<(key: CryptoKey, value: unknown) => Promise<string>>(async (_key, value) => JSON.stringify(value)),
-  decryptVault: vi.fn<(key: CryptoKey, ct: string) => Promise<unknown>>(async (_key, ct) => JSON.parse(ct)),
+  decryptJSON: vi.fn<(key: CryptoKey, ct: string) => Promise<unknown>>(async (_key, ct) => JSON.parse(ct)),
 }));
 
 // Toasts are a global side effect — assert on the mock rather than the DOM.
@@ -40,13 +40,14 @@ function link(over: Partial<LinkItem> = {}): LinkItem {
   return { id: "seed", url: "https://seed.com", title: "Seed", description: "", image: "", createdAt: 1, ...over };
 }
 
-function renderView(props: Partial<Parameters<typeof LinksView>[0]> = {}) {
+type ViewProps = { initialTitle?: string; initialLinks?: LinkItem[]; initialVersion?: number };
+
+function renderView(props: ViewProps = {}) {
   const onLogout = vi.fn<() => void>();
   render(
     <LinksView
       session={session}
-      initialTitle={props.initialTitle ?? "T"}
-      initialLinks={props.initialLinks ?? []}
+      initialData={{ title: props.initialTitle ?? "T", links: props.initialLinks ?? [], settings: { previews: true } }}
       initialVersion={props.initialVersion ?? 0}
       onLogout={onLogout}
     />,

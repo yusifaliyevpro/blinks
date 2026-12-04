@@ -31,8 +31,19 @@ export type LinkItem = LinkMetadata & {
   createdAt: number;
 };
 
-// The full decrypted vault payload (encrypted as a single blob).
+// Per-vault preferences, encrypted with the vault so the server never sees them.
+export type VaultSettings = {
+  // Off means a new link's URL is never sent to the server for OG metadata.
+  previews: boolean;
+};
+
+// The full decrypted vault payload at the current schema (see migrations.ts).
 export type VaultData = {
   title: string;
   links: LinkItem[];
+  settings: VaultSettings;
 };
+
+export function emptyVault(): VaultData {
+  return { title: "", links: [], settings: { previews: true } };
+}

@@ -107,7 +107,7 @@ export function VaultIO({ getLinks, getTitle, onImport }: VaultIOProps) {
     "flex items-center gap-1.5 rounded-lg border border-border bg-panel/80 px-2.5 py-1.5 text-xs text-muted backdrop-blur transition-colors hover:bg-hover hover:text-text focus:outline-none";
 
   return (
-    <div className="fixed top-4 left-4 z-10 flex items-center gap-2">
+    <>
       <button
         type="button"
         onClick={handleExport}
@@ -129,6 +129,6 @@ export function VaultIO({ getLinks, getTitle, onImport }: VaultIOProps) {
         <span className="hidden sm:flex">Import</span>
       </button>
       <input ref={fileRef} type="file" accept="application/json,.json" onChange={handleFile} className="hidden" />
-    </div>
+    </>
   );
 }

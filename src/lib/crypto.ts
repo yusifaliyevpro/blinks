@@ -12,7 +12,7 @@
 
 import { clientEnv } from "./env.client";
 import { deriveMaster } from "./kdf";
-import type { StorageBackend, VaultData } from "./types";
+import type { StorageBackend } from "./types";
 
 const te = new TextEncoder();
 const td = new TextDecoder();
@@ -146,10 +146,6 @@ export async function encryptJSON(key: CryptoKey, value: unknown): Promise<strin
   packed.set(iv, 0);
   packed.set(ct, iv.length);
   return toBase64(packed);
-}
-
-export async function decryptVault(key: CryptoKey, ciphertext: string): Promise<VaultData> {
-  return decryptJSON<VaultData>(key, ciphertext);
 }
 
 export async function decryptJSON<T>(key: CryptoKey, ciphertext: string): Promise<T> {

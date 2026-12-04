@@ -5,13 +5,21 @@ import { startTransition, useEffect, useOptimistic, useRef, useState } from "rea
 import { FiCornerDownLeft, FiLogOut } from "react-icons/fi";
 import { toast } from "sonner";
 import { fetchMetadata } from "@/lib/actions";
-import { decryptVault, encryptJSON, type Session } from "@/lib/crypto";
+import type { Session } from "@/lib/crypto";
 import { putBlob } from "@/lib/store";
-import type { LinkItem, VaultData } from "@/lib/types";
-import { canonicalKey, isValidLink, normalizeUrl } from "@/lib/url-utils";
+import { emptyVault, type LinkItem, type VaultData, type VaultSettings } from "@/lib/types";
+import { canonicalKey, hostOf, isValidLink, normalizeUrl, stripFragment } from "@/lib/url-utils";
+import { openVault, sealVault } from "@/lib/vault";
 import { LinkCard, type DisplayLink } from "./link-card";
+import { SettingsDialog } from "./settings-dialog";
 import { VaultIO } from "./vault-io";
 import { VaultTitle } from "./vault-title";
+import { toastVaultError } from "./vault-toasts";
+
+function reportError(err: unknown, fallback: string) {
+  if (toastVaultError(err)) return;
+  toast.error(err instanceof Error ? err.message : fallback);
+}
 
 type OptimisticAction = { type: "add"; item: DisplayLink } | { type: "remove"; id: string };
 
@@ -22,14 +30,16 @@ function reducer(state: DisplayLink[], action: OptimisticAction): DisplayLink[] 
 
 type LinksViewProps = {
   session: Session;
-  initialTitle: string;
-  initialLinks: LinkItem[];
+  initialData: VaultData;
   initialVersion: number;
   onLogout: () => void;
 };
 
-export function LinksView({ session, initialTitle, initialLinks, initialVersion, onLogout }: LinksViewProps) {
-  const [links, setLinks] = useState<LinkItem[]>(initialLinks);
+export function LinksView({ session, initialData, initialVersion, onLogout }: LinksViewProps) {
+  const initialTitle = initialData.title;
+  const [links, setLinks] = useState<LinkItem[]>(initialData.links);
+  const [settings, setSettings] = useState<VaultSettings>(initialData.settings);
+  const settingsRef = useRef(initialData.settings);
   const [optimistic, applyOptimistic] = useOptimistic<DisplayLink[], OptimisticAction>(links, reducer);
   const [input, setInput] = useState("");
   const [invalid, setInvalid] = useState(false);
@@ -65,12 +75,12 @@ export function LinksView({ session, initialTitle, initialLinks, initialVersion,
   // conflict, re-fetch, re-apply the same mutation, and retry so a second tab
   // can't clobber data.
   async function commit(mutate: (current: VaultData) => VaultData): Promise<void> {
-    let base: VaultData = { title: titleRef.current, links: linksRef.current };
+    let base: VaultData = { title: titleRef.current, links: linksRef.current, settings: settingsRef.current };
     let expected = versionRef.current;
 
     for (let attempt = 0; attempt < 6; attempt++) {
       const next = mutate(base);
-      const ciphertext = await encryptJSON(session.key, next);
+      const ciphertext = await sealVault(session.key, next);
       const res = await putBlob(session.backend, {
         blobId: session.blobId,
         ciphertext,
@@ -82,15 +92,18 @@ export function LinksView({ session, initialTitle, initialLinks, initialVersion,
         versionRef.current = res.version;
         linksRef.current = next.links;
         titleRef.current = next.title;
+        settingsRef.current = next.settings;
         setLinks(next.links);
+        setSettings(next.settings);
         return;
       }
 
       if (res.current) {
-        base = await decryptVault(session.key, res.current.ciphertext);
+        // Migrated in memory; this commit then writes it back at the current schema.
+        base = (await openVault(session.key, res.current.ciphertext)).data;
         expected = res.current.version;
       } else {
-        base = { title: "", links: [] };
+        base = emptyVault();
         expected = 0;
       }
     }
@@ -101,7 +114,16 @@ export function LinksView({ session, initialTitle, initialLinks, initialVersion,
     try {
       await commit((d) => ({ ...d, title: value }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save.");
+      reportError(err, "Failed to save.");
+      throw err;
+    }
+  }
+
+  async function saveSettings(patch: Partial<VaultSettings>) {
+    try {
+      await commit((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
+    } catch (err) {
+      reportError(err, "Failed to save settings.");
       throw err;
     }
   }
@@ -138,10 +160,14 @@ export function LinksView({ session, initialTitle, initialLinks, initialVersion,
       applyOptimistic({ type: "add", item: placeholder });
 
       let meta = { title: "", description: "", image: "" };
-      try {
-        meta = await fetchMetadata(url);
-      } catch {
-        // fetchMetadata already degrades gracefully; ignore and use fallbacks.
+      if (settingsRef.current.previews) {
+        try {
+          meta = await fetchMetadata(stripFragment(url));
+        } catch {
+          // fetchMetadata already degrades gracefully; ignore and use fallbacks.
+        }
+      } else {
+        meta.title = hostOf(url);
       }
 
       const item: LinkItem = {
@@ -156,7 +182,7 @@ export function LinksView({ session, initialTitle, initialLinks, initialVersion,
       try {
         await commit((d) => ({ ...d, links: [item, ...d.links] }));
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to save.");
+        reportError(err, "Failed to save.");
       }
     });
   }
@@ -172,7 +198,7 @@ export function LinksView({ session, initialTitle, initialLinks, initialVersion,
       try {
         await commit((d) => ({ ...d, links: [...newLinks, ...d.links] }));
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to import.");
+        reportError(err, "Failed to import.");
       }
     });
   }
@@ -183,14 +209,17 @@ export function LinksView({ session, initialTitle, initialLinks, initialVersion,
       try {
         await commit((d) => ({ ...d, links: d.links.filter((l) => l.id !== id) }));
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to delete.");
+        reportError(err, "Failed to delete.");
       }
     });
   }
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-16 sm:pt-3 sm:pb-20">
-      <VaultIO getLinks={() => linksRef.current} getTitle={() => titleRef.current} onImport={handleImport} />
+      <div className="fixed top-4 left-4 z-10 flex items-center gap-2">
+        <VaultIO getLinks={() => linksRef.current} getTitle={() => titleRef.current} onImport={handleImport} />
+        <SettingsDialog settings={settings} onSave={saveSettings} />
+      </div>
 
       <button
         type="button"

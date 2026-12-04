@@ -4,21 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import { FiCheck, FiEye, FiEyeOff, FiGithub, FiRefreshCw } from "react-icons/fi";
 import { toast } from "sonner";
 import * as z from "zod/mini";
-import { decryptVault, deriveVault, generatePassword, normalizeEmail, saveSession, type Session } from "@/lib/crypto";
+import { deriveVault, generatePassword, normalizeEmail, saveSession, type Session } from "@/lib/crypto";
 import { allowPasswordManagers } from "@/lib/env.client";
 import { warmKdf } from "@/lib/kdf";
 import { loadBackendPreference, saveBackendPreference } from "@/lib/preferences";
 import { emailSchema } from "@/lib/schemas";
-import { getBlob } from "@/lib/store";
-import type { LinkItem, StorageBackend } from "@/lib/types";
+import type { StorageBackend, VaultData } from "@/lib/types";
 import { Logo } from "./logo";
+import { loadVaultWithToasts, toastVaultError } from "./vault-toasts";
 
 const MIN_PASSWORD = 12;
 
 export type Unlocked = {
   session: Session;
-  title: string;
-  links: LinkItem[];
+  data: VaultData;
   version: number;
 };
 
@@ -80,31 +79,17 @@ export function PasswordScreen({
 
     try {
       const vault = await deriveVault(cleanEmail, password);
-      const blob = await getBlob(backend, vault.blobId);
-
-      let title = "";
-      let links: LinkItem[] = [];
-      let version = 0;
-      if (blob) {
-        // Throws on a wrong password (AES-GCM auth failure).
-        const data = await decryptVault(vault.key, blob.ciphertext);
-        title = data.title;
-        links = data.links;
-        version = blob.version;
-      } else {
-        toast("New vault created.");
-      }
+      const session: Session = { blobId: vault.blobId, key: vault.key, writeToken: vault.writeToken, backend };
+      // Throws on a wrong password (AES-GCM auth failure).
+      const { data, version, isNew } = await loadVaultWithToasts(session);
+      if (isNew) toast("New vault created.");
 
       saveSession(vault.blobId, vault.encKeyBytes, vault.writeToken, backend);
-      onUnlock({
-        session: { blobId: vault.blobId, key: vault.key, writeToken: vault.writeToken, backend },
-        title,
-        links,
-        version,
-      });
-    } catch {
-      setPassword("");
+      onUnlock({ session, data, version });
+    } catch (err) {
       setBusy(false);
+      if (toastVaultError(err)) return;
+      setPassword("");
       setShake(true);
     }
   }

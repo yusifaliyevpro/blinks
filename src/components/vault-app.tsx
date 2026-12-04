@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { clearSession, decryptVault, loadSession } from "@/lib/crypto";
-import { getBlob } from "@/lib/store";
-import type { LinkItem } from "@/lib/types";
+import { clearSession, loadSession } from "@/lib/crypto";
 import { LinksView } from "./links-view";
 import { PasswordScreen, type Unlocked } from "./password-screen";
+import { loadVaultWithToasts, toastVaultError } from "./vault-toasts";
 
 type Phase = { kind: "checking" } | { kind: "locked" } | ({ kind: "unlocked" } & Unlocked);
 
@@ -22,25 +21,15 @@ export function VaultApp({ redisAvailable }: { redisAvailable: boolean }) {
         return;
       }
       try {
-        const blob = await getBlob(session.backend, session.blobId);
-        let title = "";
-        let links: LinkItem[] = [];
-        let version = 0;
-
-        if (blob) {
-          const data = await decryptVault(session.key, blob.ciphertext);
-          title = data.title;
-          links = data.links;
-          version = blob.version;
-        }
-
-        if (!cancelled) {
-          setPhase({ kind: "unlocked", session, title, links, version });
-        }
-      } catch {
+        const { data, version } = await loadVaultWithToasts(session);
+        if (!cancelled) setPhase({ kind: "unlocked", session, data, version });
+      } catch (err) {
+        if (cancelled) return;
+        // A schema problem isn't a bad key: keep the session so a reload can retry.
+        if (toastVaultError(err)) return;
         // Stored key no longer decrypts the blob — start over.
         clearSession();
-        if (!cancelled) setPhase({ kind: "locked" });
+        setPhase({ kind: "locked" });
       }
     })();
 
@@ -60,8 +49,7 @@ export function VaultApp({ redisAvailable }: { redisAvailable: boolean }) {
   return (
     <LinksView
       session={phase.session}
-      initialTitle={phase.title}
-      initialLinks={phase.links}
+      initialData={phase.data}
       initialVersion={phase.version}
       onLogout={() => {
         clearSession();

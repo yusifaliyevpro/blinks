@@ -80,7 +80,17 @@ Playwright or a real browser. Two distinct flows, depending on the request:
   Payload is **gzip-compressed (`CompressionStream`) before AES-GCM encryption**.
   The raw key bytes + `writeToken` + chosen backend persist in `sessionStorage`
   (survive refresh, clear on tab close). Also holds the CSPRNG password generator.
-- **Storage model.** The entire vault is a single blob: `AES-GCM(gzip(JSON({ title, links })))`,
+- **Vault schema + migrations — `src/lib/migrations.ts`, `src/lib/vault.ts`.** The
+  payload carries a `schema` number inside the ciphertext (missing = v0).
+  `migrations[i]` upgrades schema i to i + 1; append only, never edit a shipped one.
+  To change the vault shape: append a migration, update `VaultData` and the zod
+  `vaultSchema`. Never make fields optional or add "old data" fallbacks in app code.
+  All reads go through `openVault`/`loadVault` (decrypt, migrate, validate) and all
+  writes through `sealVault` (stamps `schema`). `loadVault` migrates **eagerly**:
+  it saves the upgraded vault and refetches before the UI gets any data, with a
+  loading toast then a "v_from to v_to" success toast. A vault newer than the code
+  throws `VaultError("too-new")` and shows a Reload toast instead of saving.
+- **Storage model.** The entire vault is a single blob: `AES-GCM(gzip(JSON({ schema, title, links, settings })))`,
   stored under fields `c` (ciphertext) + `v` (version) + `t` (`writeToken`) — a
   Redis hash in the remote backend, an IndexedDB record keyed by `blobId` in the
   local one. Every mutation re-encrypts and writes the whole thing under
@@ -157,7 +167,8 @@ look like generic AI slop.** Concretely:
   ("nothing to export") — replacing the old inline error banner. Toasts are themed
   to match the inputs (the `panel` surface + `border`) by overriding Sonner's dark
   CSS variables in `globals.css` (`--normal-bg` etc., at `body …` specificity to
-  beat Sonner's own dark rule); every toast type shares one look. Still no modals.
+  beat Sonner's own dark rule); every toast type shares one look. The settings
+  dialog (native `<dialog>`, `settings-dialog.tsx`) is the only modal; don't add others.
 - **Micro-interactions:** icon buttons sit _inside_ inputs (trailing); they use
   `onMouseDown` `preventDefault` so clicking them never steals focus from the input.
   Custom scrollbar is thin, themed, `scrollbar-gutter: stable`, no arrow buttons.

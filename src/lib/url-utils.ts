@@ -32,6 +32,12 @@ export function canonicalKey(url: string): string {
   }
 }
 
+// The fetcher never needs the #fragment, and it can carry tokens, so it never leaves the browser.
+export function stripFragment(url: string): string {
+  const i = url.indexOf("#");
+  return i === -1 ? url : url.slice(0, i);
+}
+
 export function hostOf(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
