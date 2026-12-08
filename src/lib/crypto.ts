@@ -59,7 +59,7 @@ function fromHex(hex: string): Uint8Array {
   return out;
 }
 
-function toBase64(bytes: Uint8Array): string {
+export function toBase64(bytes: Uint8Array): string {
   let s = "";
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {
@@ -68,7 +68,7 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
-function fromBase64(b64: string): Uint8Array {
+export function fromBase64(b64: string): Uint8Array {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -86,7 +86,7 @@ async function sha256(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", ab(data)));
 }
 
-async function hkdf(master: CryptoKey, salt: Uint8Array, info: Uint8Array, bits: number): Promise<Uint8Array> {
+export async function hkdf(master: CryptoKey, salt: Uint8Array, info: Uint8Array, bits: number): Promise<Uint8Array> {
   const derived = await crypto.subtle.deriveBits(
     { name: "HKDF", hash: "SHA-256", salt: ab(salt), info: ab(info) },
     master,
@@ -97,7 +97,7 @@ async function hkdf(master: CryptoKey, salt: Uint8Array, info: Uint8Array, bits:
 
 // Non-extractable: the key can't be read back out. Session persistence stores
 // the raw derived bytes we already hold, not an export of this key.
-async function importAesKey(raw: Uint8Array): Promise<CryptoKey> {
+export async function importAesKey(raw: Uint8Array): Promise<CryptoKey> {
   return crypto.subtle.importKey("raw", ab(raw), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
 
@@ -201,8 +201,7 @@ export function clearSession(): void {
 const PASSWORD_CHARSET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}|;:,.<>?/~";
 
 // CSPRNG-backed, uniform over the charset via rejection sampling (no modulo bias).
-export function generatePassword(length = 200): string {
-  const chars = PASSWORD_CHARSET;
+export function generatePassword(length = 200, chars = PASSWORD_CHARSET): string {
   const n = chars.length;
   const limit = Math.floor(0x1_0000_0000 / n) * n; // largest unbiased uint32
   const out: string[] = [];

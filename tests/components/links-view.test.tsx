@@ -196,11 +196,16 @@ describe("LinksView — deleting", () => {
   });
 });
 
+function linksExport(url: string): string {
+  const links = [{ id: "x", url, title: "", description: "", image: "", createdAt: 1 }];
+  return JSON.stringify({ format: "blinks-export", version: 1, encrypted: false, payload: { kind: "links", links } });
+}
+
 describe("LinksView — importing", () => {
   it("imports links from a file (via VaultIO) and commits them", async () => {
     renderView();
     const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]')!;
-    const file = new File([JSON.stringify([{ url: "https://imported.com" }])], "x.json", {
+    const file = new File([linksExport("https://imported.com")], "x.json", {
       type: "application/json",
     });
 
@@ -217,7 +222,7 @@ describe("LinksView — importing", () => {
   it("merges imported links on top of the existing ones", async () => {
     renderView({ initialLinks: [link({ id: "1", url: "https://old.com", title: "Old" })] });
     const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]')!;
-    const file = new File([JSON.stringify([{ url: "https://added.com" }])], "x.json", {
+    const file = new File([linksExport("https://added.com")], "x.json", {
       type: "application/json",
     });
 

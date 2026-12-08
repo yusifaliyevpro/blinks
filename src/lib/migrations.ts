@@ -27,7 +27,7 @@ function withSettings(v: RawVault, added: RawVault): RawVault {
 
 export const SCHEMA_VERSION = migrations.length;
 
-const linkSchema = z.object({
+export const linkSchema = z.object({
   id: z.string(),
   url: z.string(),
   title: z.string(),

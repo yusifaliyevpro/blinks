@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { FiTrash2 } from "react-icons/fi";
+import { Modal } from "./modal";
 import { inputClass, secondaryButtonClass } from "./settings-section";
 
 export const DELETE_PHRASE = "delete this vault";
@@ -51,18 +52,12 @@ export function DeleteVaultRow({ onDelete }: { onDelete: () => Promise<void> }) 
         Delete vault
       </button>
 
-      <dialog
+      <Modal
         ref={dialogRef}
-        aria-labelledby="delete-vault-title"
-        aria-describedby="delete-vault-description"
+        labelledBy="delete-vault-title"
+        describedBy="delete-vault-description"
+        busy={busy}
         onClose={() => setTyped("")}
-        onCancel={(e) => {
-          if (busy) e.preventDefault();
-        }}
-        onClick={(e) => {
-          if (e.target === e.currentTarget && !busy) e.currentTarget.close();
-        }}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm scale-100 rounded-2xl border border-border bg-panel p-0 text-text opacity-100 transition-[opacity,scale,display,overlay] transition-discrete duration-150 ease-out not-open:scale-[0.98] not-open:opacity-0 backdrop:bg-bg/70 backdrop:opacity-100 backdrop:transition-[opacity,display,overlay] backdrop:transition-discrete backdrop:duration-150 not-open:backdrop:opacity-0 starting:open:scale-[0.98] starting:open:opacity-0 starting:open:backdrop:opacity-0"
       >
         <form onSubmit={confirm} className="p-6">
           <h2 id="delete-vault-title" className="text-base font-medium tracking-tight">
@@ -101,7 +96,7 @@ export function DeleteVaultRow({ onDelete }: { onDelete: () => Promise<void> }) 
             </button>
           </div>
         </form>
-      </dialog>
+      </Modal>
     </div>
   );
 }

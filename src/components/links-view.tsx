@@ -13,7 +13,7 @@ import { canonicalKey, hostOf, isValidLink, normalizeUrl, stripFragment } from "
 import { openVault, sealVault } from "@/lib/vault";
 import { LinkCard, type DisplayLink } from "./link-card";
 import { SettingsDialog } from "./settings-dialog";
-import { VaultIO } from "./vault-io";
+import { VaultIO, type ImportChanges } from "./vault-io";
 import { VaultTitle } from "./vault-title";
 import { toastVaultError } from "./vault-toasts";
 
@@ -37,7 +37,8 @@ type LinksViewProps = {
 };
 
 export function LinksView({ session, initialData, initialVersion, onLogout }: LinksViewProps) {
-  const initialTitle = initialData.title;
+  // Bumping `n` remounts the title and settings so imported values show up.
+  const [shownTitle, setShownTitle] = useState({ value: initialData.title, n: 0 });
   const [links, setLinks] = useState<LinkItem[]>(initialData.links);
   const [settings, setSettings] = useState<VaultSettings>(initialData.settings);
   const settingsRef = useRef(initialData.settings);
@@ -51,7 +52,7 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
 
   const linksRef = useRef(links);
   const versionRef = useRef(initialVersion);
-  const titleRef = useRef(initialTitle); // last persisted title (base for commits)
+  const titleRef = useRef(initialData.title); // last persisted title (base for commits)
   const inputRef = useRef<HTMLInputElement>(null);
   // Set before the delete request so an in-flight commit can't recreate the blob.
   const deletedRef = useRef(false);
@@ -225,16 +226,24 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
     });
   }
 
-  // Add the validated, de-duped links from VaultIO. Shown in reverse to match the
-  // prepended commit order; placeholders get a `pending-` id so they can't collide
-  // with committed items mid-transition.
-  function handleImport(newLinks: LinkItem[]) {
+  // Links arrive validated and de-duped. Shown in reverse to match the prepended
+  // commit order; placeholders get a `pending-` id so they can't collide with
+  // committed items mid-transition.
+  function handleImport({ links: newLinks, title, settings: importedSettings }: ImportChanges) {
     startTransition(async () => {
       for (let i = newLinks.length - 1; i >= 0; i--) {
         applyOptimistic({ type: "add", item: { ...newLinks[i], id: `pending-${newLinks[i].id}` } });
       }
       try {
-        await commit((d) => ({ ...d, links: [...newLinks, ...d.links] }));
+        await commit((d) => ({
+          title: title ?? d.title,
+          links: [...newLinks, ...d.links],
+          settings: importedSettings ?? d.settings,
+        }));
+        if (title !== undefined || importedSettings) {
+          setShownTitle((t) => ({ value: title ?? t.value, n: t.n + 1 }));
+        }
+        toast("Import complete.");
       } catch (err) {
         reportError(err, "Failed to import.");
       }
@@ -255,8 +264,11 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-16 sm:pt-3 sm:pb-20">
       <div className="fixed top-4 left-4 z-10 flex items-center gap-2">
-        <VaultIO getLinks={() => linksRef.current} getTitle={() => titleRef.current} onImport={handleImport} />
-        <SettingsDialog settings={settings} onSave={saveSettings} onDeleteVault={deleteVault} />
+        <VaultIO
+          getVault={() => ({ title: titleRef.current, links: linksRef.current, settings: settingsRef.current })}
+          onImport={handleImport}
+        />
+        <SettingsDialog key={shownTitle.n} settings={settings} onSave={saveSettings} onDeleteVault={deleteVault} />
         <button
           type="button"
           onClick={() => setImagesVisible((v) => !v)}
@@ -287,7 +299,7 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
       </button>
 
       <div className="mb-5">
-        <VaultTitle initialTitle={initialTitle} onSave={saveTitle} />
+        <VaultTitle key={shownTitle.n} initialTitle={shownTitle.value} onSave={saveTitle} />
       </div>
 
       <form onSubmit={handleAdd} className="relative">

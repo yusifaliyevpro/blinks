@@ -148,6 +148,12 @@ Playwright or a real browser. Two distinct flows, depending on the request:
   built by `.github/workflows/metadata-server.yml`; bump its `package.json`
   version to tag a release. CORS via `ALLOWED_ORIGINS` (default `*`, the key gates
   use), answers Chrome's private-network preflight for `http://localhost`.
+- **Export files (`src/lib/export.ts`).** `{ format: "blinks-export", version: 1,
+  encrypted, ... }` holding either `links` or the whole `vault` (with `schema`;
+  imports run it through `migrateVault`). Encrypted files use a generated
+  40-char alphanumeric password (~238 bits) through HKDF-SHA256 with a random salt,
+  not Argon2, since a random password needs no stretching; payload is the same
+  gzip + AES-GCM as the vault. The user never picks this password.
 - **Client UI.** `vault-app` (phase machine: checking → locked → unlocked; takes
   `redisAvailable` from the server) → `password-screen` or `links-view`.
   `password-screen` takes a username + password, shows a **Redis/Local segmented toggle** (only when Redis is
@@ -205,9 +211,10 @@ look like generic AI slop.** Concretely:
   to match the inputs (the `panel` surface + `border`) by overriding Sonner's dark
   CSS variables in `globals.css` (`--normal-bg` etc., at `body …` specificity to
   beat Sonner's own dark rule); every toast type shares one look. The settings
-  dialog (native `<dialog>`, `settings-dialog.tsx`) is the only top-level modal; the
-  only other one is the delete-vault confirm (`delete-vault-dialog.tsx`, opened from
-  it, requires typing "delete this vault"). Don't add others.
+  dialog (native `<dialog>`, `settings-dialog.tsx`) is the only large modal. The
+  small ones all use `modal.tsx`: the delete-vault confirm (`delete-vault-dialog.tsx`,
+  requires typing "delete this vault"), export (`export-dialog.tsx`) and import
+  (`vault-io.tsx`). Don't add others.
 - **Micro-interactions:** icon buttons sit _inside_ inputs (trailing); they use
   `onMouseDown` `preventDefault` so clicking them never steals focus from the input.
   Custom scrollbar is thin, themed, `scrollbar-gutter: stable`, no arrow buttons.

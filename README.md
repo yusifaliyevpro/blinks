@@ -25,6 +25,12 @@ The username needs at least 8 characters. The password needs at least 20 charact
 
 Settings has a **Danger zone** with a **Delete vault** button. Click it, then type `delete this vault` in the confirmation dialog. The encrypted blob is removed from wherever it lives (the Redis key, or the IndexedDB record), and your session is cleared. Like writes, a delete needs `writeToken`, so an address alone can never erase your data. It cannot be undone.
 
+### Export and import
+
+**Export** downloads either your links or the whole account (links, title, preferences and their schema version). Turn on **Encrypt** and Blinks generates a random 40-character password, encrypts the file with AES-256-GCM under a key derived from it (HKDF-SHA256, random salt per file), and shows the password once after the download, with a copy button. It is never stored, so keep it somewhere safe. An unencrypted account export contains your metadata server keys in plain text.
+
+**Import** asks for the password when the file is encrypted. Links you already have are skipped. For an account file it also asks whether to bring over its title and preferences when they differ from yours.
+
 ## How it works
 
 <p align="center">
