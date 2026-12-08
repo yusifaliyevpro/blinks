@@ -3,17 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { FiCheck, FiEye, FiEyeOff, FiGithub, FiRefreshCw } from "react-icons/fi";
 import { toast } from "sonner";
-import * as z from "zod/mini";
-import { deriveVault, generatePassword, normalizeEmail, saveSession, type Session } from "@/lib/crypto";
+import { graphemes, normalizeUsername, passwordProblem, usernameProblem } from "@/lib/credentials";
+import { deriveVault, generatePassword, saveSession, type Session } from "@/lib/crypto";
 import { allowPasswordManagers } from "@/lib/env.client";
 import { warmKdf } from "@/lib/kdf";
 import { loadBackendPreference, saveBackendPreference } from "@/lib/preferences";
-import { emailSchema } from "@/lib/schemas";
 import type { StorageBackend, VaultData } from "@/lib/types";
 import { Logo } from "./logo";
 import { loadVaultWithToasts, toastVaultError } from "./vault-toasts";
-
-const MIN_PASSWORD = 12;
 
 export type Unlocked = {
   session: Session;
@@ -28,11 +25,11 @@ export function PasswordScreen({
   redisAvailable: boolean;
   onUnlock: (u: Unlocked) => void;
 }) {
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(false);
-  const [emailShake, setEmailShake] = useState(false);
+  const [usernameShake, setUsernameShake] = useState(false);
   const [copied, setCopied] = useState(false);
   const [show, setShow] = useState(false);
   const [backend, setBackend] = useState<StorageBackend>(() =>
@@ -53,32 +50,33 @@ export function PasswordScreen({
     event.preventDefault();
     if (busy) return;
 
-    const cleanEmail = normalizeEmail(email);
-    if (cleanEmail.length === 0) return;
-    if (!z.validate(emailSchema, cleanEmail)) {
-      setEmailShake(true);
-      toast.error("Enter a valid email address.");
+    const cleanUsername = normalizeUsername(username);
+    if (cleanUsername.length === 0) return;
+    const usernameError = usernameProblem(cleanUsername);
+    if (usernameError) {
+      setUsernameShake(true);
+      toast.error(usernameError);
       return;
     }
-    // Enter from the email field with nothing typed yet just advances.
+    // Enter from the username field with nothing typed yet just advances.
     if (!password) {
       inputRef.current?.focus();
       return;
     }
-    // Minimum length: this vault's master key is the only secret and is offline-
-    // crackable, so reject obviously-too-short passwords (the generator makes 200).
-    // Shake + toast as feedback (no native minLength, so no browser bubble shows).
-    if (password.length < MIN_PASSWORD) {
+    // The password is the only secret and is offline-crackable. Shake + toast,
+    // not native minLength, so no browser bubble shows.
+    const passwordError = passwordProblem(password);
+    if (passwordError) {
       setShake(true);
-      toast.error(`Password must be at least ${MIN_PASSWORD} characters.`);
+      toast.error(passwordError);
       return;
     }
     setBusy(true);
     setShake(false);
-    setEmailShake(false);
+    setUsernameShake(false);
 
     try {
-      const vault = await deriveVault(cleanEmail, password);
+      const vault = await deriveVault(cleanUsername, password);
       const session: Session = { blobId: vault.blobId, key: vault.key, writeToken: vault.writeToken, backend };
       // Throws on a wrong password (AES-GCM auth failure).
       const { data, version, isNew } = await loadVaultWithToasts(session);
@@ -137,22 +135,22 @@ export function PasswordScreen({
 
         <input
           type="text"
-          inputMode="email"
           autoFocus
+          autoCapitalize="none"
           autoComplete={allowPasswordManagers ? "username" : "off"}
           spellCheck={false}
           disabled={busy}
-          value={email}
-          placeholder="Email"
+          value={username}
+          placeholder="Username"
           data-1p-ignore={allowPasswordManagers ? undefined : true}
           data-lpignore={allowPasswordManagers ? undefined : "true"}
           data-bwignore={allowPasswordManagers ? undefined : "true"}
           data-form-type={allowPasswordManagers ? undefined : "other"}
-          onChange={(e) => setEmail(e.target.value)}
-          onAnimationEnd={() => setEmailShake(false)}
-          aria-invalid={emailShake}
+          onChange={(e) => setUsername(e.target.value)}
+          onAnimationEnd={() => setUsernameShake(false)}
+          aria-invalid={usernameShake}
           className={`mb-2 w-full rounded-xl border bg-panel px-3.5 py-2.5 text-sm text-text transition-colors outline-none placeholder:text-muted focus:border-accent/70 disabled:opacity-60 ${
-            emailShake ? "animate-shake border-red-500/70" : "border-border"
+            usernameShake ? "animate-shake border-red-500/70" : "border-border"
           }`}
         />
 
@@ -209,7 +207,9 @@ export function PasswordScreen({
         </button>
 
         {password.length > 0 && (
-          <p className="absolute top-full left-0 mt-2 text-xs text-muted tabular-nums select-none">{password.length}</p>
+          <p className="absolute top-full left-0 mt-2 text-xs text-muted tabular-nums select-none">
+            {graphemes(password).length}
+          </p>
         )}
 
         {redisAvailable && (

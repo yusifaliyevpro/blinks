@@ -6,9 +6,9 @@ import { handleMetadataRequest } from "./metadata/handler";
 import { defaultMetadataKey, type Envelope } from "./metadata/protocol";
 import { blobLimiter, metadataLimiter } from "./ratelimit";
 import { redis } from "./redis";
-import { blobIdSchema, putBlobSchema } from "./schemas";
-import { PUT_BLOB_CAS, type CasResult } from "./scripts";
-import type { GetBlobResult, PutBlobInput, PutBlobResult } from "./types";
+import { blobIdSchema, deleteBlobSchema, putBlobSchema } from "./schemas";
+import { DELETE_BLOB, PUT_BLOB_CAS, type CasResult, type DeleteResult } from "./scripts";
+import type { DeleteBlobInput, GetBlobResult, PutBlobInput, PutBlobResult } from "./types";
 
 // SECURITY: rate limiting keys off client IP from forwarded headers (most-trusted
 // first). `x-vercel-forwarded-for` is platform-set/unspoofable on Vercel; elsewhere
@@ -63,6 +63,18 @@ export async function putBlob(input: PutBlobInput): Promise<PutBlobResult> {
     conflict: true,
     current: current ? { ciphertext: current, version } : null,
   };
+}
+
+export async function deleteBlob(input: DeleteBlobInput): Promise<void> {
+  const { blobId, writeToken } = deleteBlobSchema.parse(input);
+  if (!redis) throw new Error("Remote storage is not configured.");
+  await rateLimit(blobLimiter);
+
+  const result = await redis.eval(DELETE_BLOB, [blobKey(blobId)], [writeToken]);
+  // Shape is fixed by DELETE_BLOB (see scripts.ts).
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const res = result as DeleteResult;
+  if (res[0] === "unauthorized") throw new Error("Not authorized to delete this vault.");
 }
 
 let defaultKey: Promise<CryptoKey> | undefined;

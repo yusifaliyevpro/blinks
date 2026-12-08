@@ -11,7 +11,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 # Blinks
 
 A private, single-user, **zero-knowledge encrypted link manager**. The user saves
-links (with OG metadata) behind an email + password; everything is encrypted in the
+links (with OG metadata) behind a username + password; everything is encrypted in the
 browser, and whatever store holds the vault only ever sees an opaque ciphertext
 blob. No accounts, no server-side password check, no plaintext ever leaves the
 client. Dark-mode only, deployed on Vercel.
@@ -71,15 +71,17 @@ Playwright or a real browser. Two distinct flows, depending on the request:
 ## Architecture
 
 - **Crypto — `src/lib/crypto.ts` (client only).** The Argon2id salt is
-  `SHA-256("blinks:v2|" + NEXT_PUBLIC_KDF_SALT + "|" + normalizeEmail(email))`,
+  `SHA-256("blinks:v2|" + NEXT_PUBLIC_KDF_SALT + "|" + normalizeUsername(username))`,
   the secret is `password`. Argon2id (`src/lib/kdf.ts`, in a Web Worker, params in
   `kdf-params.ts`) → one master → HKDF (three distinct `info` labels) →
   non-extractable AES-GCM key (`encKey`) + hex `blobId` (storage key) + hex
-  `writeToken` (write auth). The email is a **per-vault salt, not a second factor**:
+  `writeToken` (write auth). The username is a **per-vault salt, not a second factor**:
   never secret, never leaves the browser, never stored in the blob. It only stops one
   Argon2 pass from testing a password against every vault in a stolen dump at once.
-  `normalizeEmail` (trim, NFKC, lowercase) is permanent; changing it makes every
-  existing vault unreachable.
+  `normalizeUsername` (trim, NFKC, lowercase) is permanent; changing it makes every
+  existing vault unreachable. Credential policy lives in `src/lib/credentials.ts`
+  (username ≥ 8 chars, password ≥ 20 chars with ≥ 8 distinct); both the unlock
+  form and `deriveVault` enforce it, so no path derives a key from weaker input.
   Payload is **gzip-compressed (`CompressionStream`) before AES-GCM encryption**.
   The raw key bytes + `writeToken` + chosen backend persist in `sessionStorage`
   (survive refresh, clear on tab close). Also holds the CSPRNG password generator.
@@ -105,7 +107,7 @@ Playwright or a real browser. Two distinct flows, depending on the request:
   deliberately keep one opaque blob (hides even link count / per-item timing) — see
   the compression note below.
 - **Storage backends — `src/lib/store.ts` (router).** `getBlob(backend, …)` /
-  `putBlob(backend, …)` dispatch to either the server actions (`"redis"`) or
+  `putBlob(backend, …)` / `deleteBlob(backend, …)` dispatch to either the server actions (`"redis"`) or
   IndexedDB (`"local"`, `src/lib/local-store.ts`). Both honour the same version
   CAS + write-token contract, so the commit loop is backend-agnostic. `local-store`
   runs the CAS inside one `readwrite` transaction and requests
@@ -113,11 +115,12 @@ Playwright or a real browser. Two distinct flows, depending on the request:
   server even in local mode** (the default one or a self-hosted one): OG fetching
   can't run in the browser (CORS + the SSRF guard), so offline it degrades to the
   hostname fallback.
-- **Server actions — `src/lib/actions.ts` (`"use server"`).** `getBlob`, `putBlob`,
+- **Server actions — `src/lib/actions.ts` (`"use server"`).** `getBlob`, `putBlob`, `deleteBlob`,
   `fetchMetadata`. All inputs zod-validated; per-IP rate-limited (IP from
   `x-vercel-forwarded-for` → `x-forwarded-for` → `x-real-ip`). `putBlob` uses an
   atomic Lua CAS (`scripts.ts`) — REST Redis has no `WATCH`, so the script is the
-  atomic unit. When Redis isn't configured, `redis`/limiters are `null`:
+  atomic unit; `deleteBlob` is a token-gated Lua `DEL` (Settings → Danger zone,
+  typed confirm, then locks). When Redis isn't configured, `redis`/limiters are `null`:
   `getBlob`/`putBlob` throw (never called in local mode) and rate-limiting no-ops.
   `fetchMetadata` takes and returns encrypted envelopes (see below).
 - **Link metadata — `src/lib/metadata/`.** `core.ts` (link-preview-js with
@@ -147,7 +150,7 @@ Playwright or a real browser. Two distinct flows, depending on the request:
   use), answers Chrome's private-network preflight for `http://localhost`.
 - **Client UI.** `vault-app` (phase machine: checking → locked → unlocked; takes
   `redisAvailable` from the server) → `password-screen` or `links-view`.
-  `password-screen` takes an email + password, shows a **Redis/Local segmented toggle** (only when Redis is
+  `password-screen` takes a username + password, shows a **Redis/Local segmented toggle** (only when Redis is
   available; else Local is forced), preselected from the cross-tab preference in
   `src/lib/preferences.ts` (localStorage). `links-view` owns the vault commit
   (`useOptimistic` + `startTransition`, conflict-retry). `link-card`, `vault-title`
@@ -202,7 +205,9 @@ look like generic AI slop.** Concretely:
   to match the inputs (the `panel` surface + `border`) by overriding Sonner's dark
   CSS variables in `globals.css` (`--normal-bg` etc., at `body …` specificity to
   beat Sonner's own dark rule); every toast type shares one look. The settings
-  dialog (native `<dialog>`, `settings-dialog.tsx`) is the only modal; don't add others.
+  dialog (native `<dialog>`, `settings-dialog.tsx`) is the only top-level modal; the
+  only other one is the delete-vault confirm (`delete-vault-dialog.tsx`, opened from
+  it, requires typing "delete this vault"). Don't add others.
 - **Micro-interactions:** icon buttons sit _inside_ inputs (trailing); they use
   `onMouseDown` `preventDefault` so clicking them never steals focus from the input.
   Custom scrollbar is thin, themed, `scrollbar-gutter: stable`, no arrow buttons.

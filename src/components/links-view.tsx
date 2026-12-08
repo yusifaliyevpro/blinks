@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import type { Session } from "@/lib/crypto";
 import { checkHealth, describeHealth, usesCustomBackend } from "@/lib/metadata/client";
 import { createMetadataRouter } from "@/lib/metadata/router";
-import { putBlob } from "@/lib/store";
+import { deleteBlob, putBlob } from "@/lib/store";
 import { emptyVault, type LinkItem, type VaultData, type VaultSettings } from "@/lib/types";
 import { canonicalKey, hostOf, isValidLink, normalizeUrl, stripFragment } from "@/lib/url-utils";
 import { openVault, sealVault } from "@/lib/vault";
@@ -53,6 +53,8 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
   const versionRef = useRef(initialVersion);
   const titleRef = useRef(initialTitle); // last persisted title (base for commits)
   const inputRef = useRef<HTMLInputElement>(null);
+  // Set before the delete request so an in-flight commit can't recreate the blob.
+  const deletedRef = useRef(false);
 
   // Mirror latest links into a ref so handlers/commit avoid stale closures.
   useEffect(() => {
@@ -103,6 +105,7 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
     for (let attempt = 0; attempt < 6; attempt++) {
       const next = mutate(base);
       const ciphertext = await sealVault(session.key, next);
+      if (deletedRef.current) throw new Error("This vault was deleted.");
       const res = await putBlob(session.backend, {
         blobId: session.blobId,
         ciphertext,
@@ -148,6 +151,19 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
       reportError(err, "Failed to save settings.");
       throw err;
     }
+  }
+
+  async function deleteVault() {
+    deletedRef.current = true;
+    try {
+      await deleteBlob(session.backend, { blobId: session.blobId, writeToken: session.writeToken });
+    } catch (err) {
+      deletedRef.current = false;
+      reportError(err, "Failed to delete the vault.");
+      throw err;
+    }
+    toast("Vault deleted.");
+    onLogout();
   }
 
   function handleAdd(event: React.FormEvent) {
@@ -240,7 +256,7 @@ export function LinksView({ session, initialData, initialVersion, onLogout }: Li
     <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-16 sm:pt-3 sm:pb-20">
       <div className="fixed top-4 left-4 z-10 flex items-center gap-2">
         <VaultIO getLinks={() => linksRef.current} getTitle={() => titleRef.current} onImport={handleImport} />
-        <SettingsDialog settings={settings} onSave={saveSettings} />
+        <SettingsDialog settings={settings} onSave={saveSettings} onDeleteVault={deleteVault} />
         <button
           type="button"
           onClick={() => setImagesVisible((v) => !v)}

@@ -96,3 +96,34 @@ describe("localPutBlob — write-token parity", () => {
     });
   });
 });
+
+describe("localDeleteBlob", () => {
+  let localDeleteBlob: typeof LocalStore.localDeleteBlob;
+
+  beforeEach(async () => {
+    ({ localDeleteBlob } = await import("@/lib/local-store"));
+  });
+
+  it("removes the stored blob for the holder of its write token", async () => {
+    await localPutBlob(input());
+    await localDeleteBlob({ blobId: ID, writeToken: TOKEN });
+    expect(await localGetBlob(ID)).toBeNull();
+  });
+
+  it("refuses a wrong write token and keeps the blob", async () => {
+    await localPutBlob(input({ ciphertext: "kept" }));
+    await expect(localDeleteBlob({ blobId: ID, writeToken: "d".repeat(64) })).rejects.toThrow(/not authorized/i);
+    expect(await localGetBlob(ID)).toEqual({ ciphertext: "kept", version: 1 });
+  });
+
+  it("treats a missing blob as already deleted", async () => {
+    await expect(localDeleteBlob({ blobId: ID, writeToken: TOKEN })).resolves.toBeUndefined();
+  });
+
+  it("leaves other vaults untouched", async () => {
+    await localPutBlob(input());
+    await localPutBlob(input({ blobId: "b".repeat(64), ciphertext: "other" }));
+    await localDeleteBlob({ blobId: ID, writeToken: TOKEN });
+    expect(await localGetBlob("b".repeat(64))).toEqual({ ciphertext: "other", version: 1 });
+  });
+});

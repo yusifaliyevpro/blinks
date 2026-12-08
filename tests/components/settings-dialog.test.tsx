@@ -21,6 +21,7 @@ function renderDialog(settings: Partial<VaultSettings> = {}, onSave = vi.fn<OnSa
         ...settings,
       }}
       onSave={onSave}
+      onDeleteVault={vi.fn<() => Promise<void>>().mockResolvedValue(undefined)}
     />,
   );
   return { onSave };

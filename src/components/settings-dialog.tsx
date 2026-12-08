@@ -3,6 +3,7 @@
 import { startTransition, useOptimistic, useRef, useState } from "react";
 import { FiSettings, FiX } from "react-icons/fi";
 import type { VaultSettings } from "@/lib/types";
+import { DeleteVaultRow } from "./delete-vault-dialog";
 import { MetadataServerSettings } from "./metadata-server-settings";
 import { SettingsSection, SwitchRow } from "./settings-section";
 
@@ -10,9 +11,11 @@ type SettingsDialogProps = {
   settings: VaultSettings;
   // Commits to the encrypted vault; rejects on failure (the caller toasts).
   onSave: (patch: Partial<VaultSettings>) => Promise<void>;
+  // Deletes the stored blob and locks; rejects on failure (the caller toasts).
+  onDeleteVault: () => Promise<void>;
 };
 
-export function SettingsDialog({ settings, onSave }: SettingsDialogProps) {
+export function SettingsDialog({ settings, onSave, onDeleteVault }: SettingsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   // Flips instantly and snaps back on its own if the save fails.
@@ -50,7 +53,10 @@ export function SettingsDialog({ settings, onSave }: SettingsDialogProps) {
       <dialog
         ref={dialogRef}
         aria-labelledby="settings-title"
-        onClose={() => setOpen(false)}
+        // The nested delete dialog's close bubbles here through React; ignore it.
+        onClose={(e) => {
+          if (e.target === e.currentTarget) setOpen(false);
+        }}
         // Clicking the backdrop (the dialog element itself, outside the panel) closes it.
         onClick={(e) => {
           if (e.target === e.currentTarget) e.currentTarget.close();
@@ -91,6 +97,10 @@ export function SettingsDialog({ settings, onSave }: SettingsDialogProps) {
 
             {/* Mounted per open so its drafts start from the saved values each time. */}
             {open && <MetadataServerSettings settings={settings} onSave={onSave} />}
+
+            <SettingsSection title="Danger zone">
+              <DeleteVaultRow onDelete={onDeleteVault} />
+            </SettingsSection>
           </div>
         </div>
       </dialog>

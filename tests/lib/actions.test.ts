@@ -25,7 +25,7 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("link-preview-js", () => ({ getLinkPreview }));
 
-const { getBlob, putBlob, fetchMetadata } = await import("@/lib/actions");
+const { deleteBlob, getBlob, putBlob, fetchMetadata } = await import("@/lib/actions");
 const { defaultMetadataKey, importMetadataKey, openResponse, sealRequest } = await import("@/lib/metadata/protocol");
 
 const VALID_ID = "a".repeat(64);
@@ -113,6 +113,35 @@ describe("putBlob", () => {
   it("throws when rate-limited", async () => {
     blobLimit.mockResolvedValue({ success: false });
     await expect(putBlob(input)).rejects.toThrow(/rate limit/i);
+    expect(evalScript).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleteBlob", () => {
+  const TOKEN = "c".repeat(64);
+
+  it("runs the token-gated delete script against the namespaced key", async () => {
+    evalScript.mockResolvedValue(["ok"]);
+    await expect(deleteBlob({ blobId: VALID_ID, writeToken: TOKEN })).resolves.toBeUndefined();
+    expect(evalScript).toHaveBeenCalledWith(expect.stringContaining("DEL"), [`blinks:blob:${VALID_ID}`], [TOKEN]);
+  });
+
+  it("throws when the write token is rejected", async () => {
+    evalScript.mockResolvedValue(["unauthorized"]);
+    await expect(deleteBlob({ blobId: VALID_ID, writeToken: TOKEN })).rejects.toThrow(/not authorized/i);
+  });
+
+  it("rejects invalid input before touching Redis", async () => {
+    evalScript.mockClear();
+    await expect(deleteBlob({ blobId: "bad", writeToken: TOKEN })).rejects.toBeInstanceOf(ZodError);
+    await expect(deleteBlob({ blobId: VALID_ID, writeToken: "bad" })).rejects.toBeInstanceOf(ZodError);
+    expect(evalScript).not.toHaveBeenCalled();
+  });
+
+  it("throws when rate-limited", async () => {
+    evalScript.mockClear();
+    blobLimit.mockResolvedValue({ success: false });
+    await expect(deleteBlob({ blobId: VALID_ID, writeToken: TOKEN })).rejects.toThrow(/rate limit/i);
     expect(evalScript).not.toHaveBeenCalled();
   });
 });

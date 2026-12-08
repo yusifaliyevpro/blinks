@@ -5,7 +5,7 @@
 // with the same version CAS so two tabs can't clobber each other. No plaintext,
 // no key material — only what the server would have stored (`c`, `v`, `t`).
 
-import type { GetBlobResult, PutBlobInput, PutBlobResult } from "./types";
+import type { DeleteBlobInput, GetBlobResult, PutBlobInput, PutBlobResult } from "./types";
 
 const DB_NAME = "blinks";
 const STORE = "vault";
@@ -87,5 +87,31 @@ export async function localPutBlob(input: PutBlobInput): Promise<PutBlobResult> 
     tx.addEventListener("complete", () => resolve(result ?? { conflict: true, current: null }));
     tx.addEventListener("error", () => reject(failure ?? tx.error ?? new Error("Local write failed.")));
     tx.addEventListener("abort", () => reject(failure ?? tx.error ?? new Error("Local write aborted.")));
+  });
+}
+
+// Same write-token check as the Redis delete; a missing blob counts as deleted.
+export async function localDeleteBlob(input: DeleteBlobInput): Promise<void> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    const getReq = store.get(input.blobId);
+    let failure: Error | null = null;
+
+    getReq.addEventListener("success", () => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- IDB results are `any`
+      const cur = getReq.result as StoredBlob | undefined;
+      if (cur?.t && cur.t !== input.writeToken) {
+        failure = new Error("Not authorized to delete this vault.");
+        tx.abort();
+        return;
+      }
+      store.delete(input.blobId);
+    });
+
+    tx.addEventListener("complete", () => resolve());
+    tx.addEventListener("error", () => reject(failure ?? tx.error ?? new Error("Local delete failed.")));
+    tx.addEventListener("abort", () => reject(failure ?? tx.error ?? new Error("Local delete aborted.")));
   });
 }

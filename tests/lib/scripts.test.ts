@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PUT_BLOB_CAS } from "@/lib/scripts";
+import { DELETE_BLOB, PUT_BLOB_CAS } from "@/lib/scripts";
 
 // The CAS is a Lua string executed inside Redis (Upstash REST has no WATCH, so
 // the script is the atomic unit). Running it for real needs an embedded Lua VM —
@@ -48,5 +48,19 @@ describe("PUT_BLOB_CAS — Lua source invariants", () => {
     expect(PUT_BLOB_CAS).toContain("return { 'ok', next }");
     expect(PUT_BLOB_CAS).toContain("return { 'conflict', current, redis.call('HGET', key, 'c') }");
     expect(PUT_BLOB_CAS).toContain("return { 'unauthorized' }");
+  });
+});
+
+describe("DELETE_BLOB — Lua source invariants", () => {
+  it("checks the stored write token before deleting", () => {
+    expect(DELETE_BLOB).toContain("local storedToken = redis.call('HGET', key, 't')");
+    expect(DELETE_BLOB.indexOf("return { 'unauthorized' }")).toBeLessThan(
+      DELETE_BLOB.indexOf("redis.call('DEL', key)"),
+    );
+  });
+
+  it("deletes the whole hash, not single fields", () => {
+    expect(DELETE_BLOB).toContain("redis.call('DEL', key)");
+    expect(DELETE_BLOB).not.toContain("HDEL");
   });
 });

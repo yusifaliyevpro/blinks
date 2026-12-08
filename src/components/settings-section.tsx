@@ -1,3 +1,9 @@
+export const inputClass =
+  "rounded-lg border border-border bg-bg/40 px-3 py-2 text-sm text-text transition-colors outline-none placeholder:text-muted/70 focus:border-accent/70";
+
+export const secondaryButtonClass =
+  "shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs text-text transition-colors hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:text-muted disabled:hover:bg-transparent";
+
 type SettingsSectionProps = {
   title: string;
   aside?: React.ReactNode;

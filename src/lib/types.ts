@@ -17,6 +17,11 @@ export type PutBlobInput = {
   writeToken: string;
 };
 
+export type DeleteBlobInput = {
+  blobId: string;
+  writeToken: string;
+};
+
 export type PutBlobResult = { version: number } | { conflict: true; current: EncryptedBlob | null };
 
 export type LinkMetadata = {

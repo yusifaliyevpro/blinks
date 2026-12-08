@@ -6,8 +6,7 @@ import { SCHEMA_VERSION } from "@/lib/migrations";
 type Backend = "redis" | "local";
 type Derived = { blobId: string; key: CryptoKey; writeToken: string; encKeyBytes: Uint8Array };
 
-const deriveVault = vi.hoisted(() => vi.fn<(email: string, password: string) => Promise<Derived>>());
-const normalizeEmail = vi.hoisted(() => vi.fn<(email: string) => string>((e) => e.trim().toLowerCase()));
+const deriveVault = vi.hoisted(() => vi.fn<(username: string, password: string) => Promise<Derived>>());
 const decryptJSON = vi.hoisted(() => vi.fn<(key: CryptoKey, ct: string) => Promise<unknown>>());
 const generatePassword = vi.hoisted(() => vi.fn<(length?: number) => string>());
 const saveSession = vi.hoisted(() =>
@@ -23,7 +22,7 @@ const toast = vi.hoisted(() =>
   Object.assign(vi.fn<(message: string) => void>(), { error: vi.fn<(message: string) => void>() }),
 );
 
-vi.mock("@/lib/crypto", () => ({ deriveVault, decryptJSON, generatePassword, normalizeEmail, saveSession }));
+vi.mock("@/lib/crypto", () => ({ deriveVault, decryptJSON, generatePassword, saveSession }));
 vi.mock("@/lib/preferences", () => ({ loadBackendPreference, saveBackendPreference }));
 vi.mock("@/lib/store", () => ({ getBlob }));
 vi.mock("sonner", () => ({ toast }));
@@ -50,13 +49,13 @@ const FAKE_VAULT: Derived = {
   encKeyBytes: new Uint8Array(32),
 };
 
-// Passwords used to drive the unlock flow must clear the 12-char minimum.
-const GOOD_PW = "password1234";
-const GOOD_EMAIL = "user@example.com";
+// Passwords used to drive the unlock flow must clear the 20-char, 8-distinct minimum.
+const GOOD_PW = "correct horse battery staple";
+const GOOD_USERNAME = "blinks-user";
 
-// Both fields gate the unlock, so every flow test fills the email as well.
-function fill(password: string, email = GOOD_EMAIL) {
-  fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: email } });
+// Both fields gate the unlock, so every flow test fills the username as well.
+function fill(password: string, username = GOOD_USERNAME) {
+  fireEvent.change(screen.getByPlaceholderText("Username"), { target: { value: username } });
   fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: password } });
 }
 
@@ -188,7 +187,7 @@ describe("PasswordScreen — unlock flow", () => {
     decryptJSON.mockRejectedValue(new Error("auth failure"));
     const { onUnlock, input } = renderScreen();
 
-    fill("wrongpassword");
+    fill("a wrong but long enough password");
     await act(async () => {
       fireEvent.submit(input.closest("form")!);
     });
@@ -225,7 +224,7 @@ describe("PasswordScreen — unlock flow", () => {
     });
   });
 
-  it("rejects a too-short password with a toast, not the browser bubble (min 12 chars)", async () => {
+  it("rejects a too-short password with a toast, not the browser bubble (min 20 chars)", async () => {
     const { onUnlock, input } = renderScreen();
     // No native constraint validation — our handler owns the feedback.
     expect(input).not.toHaveAttribute("minlength");
@@ -238,7 +237,40 @@ describe("PasswordScreen — unlock flow", () => {
     expect(deriveVault).not.toHaveBeenCalled();
     expect(onUnlock).not.toHaveBeenCalled();
     expect(input).toHaveAttribute("aria-invalid", "true");
-    expect(toast.error).toHaveBeenCalledWith("Password must be at least 12 characters.");
+    expect(toast.error).toHaveBeenCalledWith("Password must be at least 20 characters.");
+  });
+
+  it("rejects a long but low-variety password", async () => {
+    const { onUnlock, input } = renderScreen();
+    fill("aaaaaaaaaabbbbbbbbbbcc");
+    await act(async () => {
+      fireEvent.submit(input.closest("form")!);
+    });
+
+    expect(deriveVault).not.toHaveBeenCalled();
+    expect(onUnlock).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Password must use at least 8 different characters.");
+  });
+
+  it("rejects a username under 8 characters and accepts any non-email username", async () => {
+    const { input } = renderScreen();
+    const username = screen.getByPlaceholderText("Username");
+    expect(username).not.toHaveAttribute("inputmode", "email");
+
+    fill(GOOD_PW, "short");
+    await act(async () => {
+      fireEvent.submit(input.closest("form")!);
+    });
+    expect(deriveVault).not.toHaveBeenCalled();
+    expect(username).toHaveAttribute("aria-invalid", "true");
+    expect(toast.error).toHaveBeenCalledWith("Username must be at least 8 characters.");
+
+    getBlob.mockResolvedValue(null);
+    fill(GOOD_PW, "  No-Email-Here ");
+    await act(async () => {
+      fireEvent.submit(input.closest("form")!);
+    });
+    expect(deriveVault).toHaveBeenCalledWith("no-email-here", GOOD_PW);
   });
 });
 

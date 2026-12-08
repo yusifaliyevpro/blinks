@@ -12,7 +12,7 @@ import type { VaultData } from "@/lib/types";
 
 // deriveVault runs a real Argon2id pass. It's deliberately slow, so derive
 // shared vaults once and reuse them across the suite.
-const EMAIL_A = "a@example.com";
+const USERNAME_A = "blinks-user-a";
 const PW_A = "correct horse battery staple";
 const PW_B = "a-completely-different-password";
 
@@ -26,9 +26,9 @@ beforeEach(() => {
 
 describe("deriveVault", () => {
   beforeEach(async () => {
-    vaultA ??= await deriveVault(EMAIL_A, PW_A);
-    vaultA2 ??= await deriveVault(EMAIL_A, PW_A);
-    vaultB ??= await deriveVault(EMAIL_A, PW_B);
+    vaultA ??= await deriveVault(USERNAME_A, PW_A);
+    vaultA2 ??= await deriveVault(USERNAME_A, PW_A);
+    vaultB ??= await deriveVault(USERNAME_A, PW_B);
   }, 30_000);
 
   it("derives a 64-char lowercase-hex blobId", () => {

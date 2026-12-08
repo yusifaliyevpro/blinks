@@ -30,3 +30,21 @@ return { 'ok', next }
 `;
 
 export type CasResult = ["ok", number] | ["conflict", number, string | null] | ["unauthorized"];
+
+// Deletes the whole blob hash, but only for the holder of its write token, so a
+// leaked blobId can't wipe the vault. A missing blob counts as deleted.
+//   deleted      -> ["ok"]
+//   unauthorized -> ["unauthorized"]
+export const DELETE_BLOB = `
+local key = KEYS[1]
+local storedToken = redis.call('HGET', key, 't')
+
+if storedToken and storedToken ~= ARGV[1] then
+  return { 'unauthorized' }
+end
+
+redis.call('DEL', key)
+return { 'ok' }
+`;
+
+export type DeleteResult = ["ok"] | ["unauthorized"];

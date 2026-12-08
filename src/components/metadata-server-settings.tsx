@@ -12,7 +12,7 @@ import {
 } from "@/lib/metadata/client";
 import { decodeMetadataKey, generateMetadataKey } from "@/lib/metadata/protocol";
 import type { VaultSettings } from "@/lib/types";
-import { SettingsSection, SwitchRow } from "./settings-section";
+import { inputClass, secondaryButtonClass, SettingsSection, SwitchRow } from "./settings-section";
 
 const DOCS_URL = "https://github.com/yusifaliyevpro/blinks/tree/main/metadata-server";
 
@@ -24,9 +24,6 @@ type Props = {
 type Backend = { metadataEndpoint: string; metadataKey: string };
 type Tone = "muted" | "ok" | "error";
 type StatusLine = { text: string; tone: Tone } | null;
-
-const inputClass =
-  "rounded-lg border border-border bg-bg/40 px-3 py-2 text-sm text-text transition-colors outline-none placeholder:text-muted/70 focus:border-accent/70";
 
 const iconButton =
   "flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-text focus:outline-none";
@@ -207,12 +204,7 @@ export function MetadataServerSettings({ settings, onSave }: Props) {
 
         {dirty && (
           <div className="mt-3.5 flex justify-end">
-            <button
-              type="button"
-              onClick={() => void save()}
-              disabled={!canSave}
-              className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs text-text transition-colors hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:text-muted disabled:hover:bg-transparent"
-            >
+            <button type="button" onClick={() => void save()} disabled={!canSave} className={secondaryButtonClass}>
               {saving ? "Saving" : "Save"}
             </button>
           </div>
