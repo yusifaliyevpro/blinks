@@ -12,6 +12,16 @@ import type { StorageBackend, VaultData } from "@/lib/types";
 import { Logo } from "./logo";
 import { loadVaultWithToasts, toastVaultError } from "./vault-toasts";
 
+// Chromium-only Credential Management API, missing from TypeScript's DOM types.
+declare const PasswordCredential: (new (data: { id: string; password: string }) => Credential) | undefined;
+
+// Asks the browser's own password manager to save a new vault's login. Extensions
+// like 1Password don't hook this; they rely on seeing the fields fill (see generate).
+function offerToSaveLogin(username: string, password: string) {
+  if (typeof PasswordCredential === "undefined" || !navigator.credentials) return;
+  void navigator.credentials.store(new PasswordCredential({ id: username, password })).catch(() => {});
+}
+
 export type Unlocked = {
   session: Session;
   data: VaultData;
@@ -80,7 +90,10 @@ export function PasswordScreen({
       const session: Session = { blobId: vault.blobId, key: vault.key, writeToken: vault.writeToken, backend };
       // Throws on a wrong password (AES-GCM auth failure).
       const { data, version, isNew } = await loadVaultWithToasts(session);
-      if (isNew) toast("New vault created.");
+      if (isNew) {
+        toast("New vault created.");
+        if (allowPasswordManagers) offerToSaveLogin(cleanUsername, password);
+      }
 
       saveSession(vault.blobId, vault.encKeyBytes, vault.writeToken, backend);
       onUnlock({ session, data, version });
@@ -100,9 +113,19 @@ export function PasswordScreen({
   function generate() {
     if (busy) return;
     const pw = generatePassword(200);
-    setPassword(pw);
+    const input = inputRef.current;
+    // oxlint-disable-next-line typescript/unbound-method -- the native setter, invoked with .call(input)
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (input && setValue) {
+      // Set it the way typing does, so password managers (and React's onChange) see the new value.
+      setValue.call(input, pw);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    } else {
+      setPassword(pw);
+    }
     setShake(false);
-    inputRef.current?.focus();
+    input?.focus();
     // Copy so it can be saved to a password manager — it's the only key.
     if (navigator.clipboard) {
       void navigator.clipboard
@@ -135,6 +158,8 @@ export function PasswordScreen({
 
         <input
           type="text"
+          id={allowPasswordManagers ? "username" : undefined}
+          name={allowPasswordManagers ? "username" : undefined}
           autoFocus
           autoCapitalize="none"
           autoComplete={allowPasswordManagers ? "username" : "off"}
@@ -158,6 +183,8 @@ export function PasswordScreen({
           <input
             ref={inputRef}
             type={show ? "text" : "password"}
+            id={allowPasswordManagers ? "password" : undefined}
+            name={allowPasswordManagers ? "password" : undefined}
             autoComplete={allowPasswordManagers ? "current-password" : "off"}
             spellCheck={false}
             disabled={busy}

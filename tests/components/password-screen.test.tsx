@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PasswordScreen } from "@/components/password-screen";
+import type * as EnvClient from "@/lib/env.client";
 import { SCHEMA_VERSION } from "@/lib/migrations";
 
 type Backend = "redis" | "local";
@@ -26,6 +27,15 @@ vi.mock("@/lib/crypto", () => ({ deriveVault, decryptJSON, generatePassword, sav
 vi.mock("@/lib/preferences", () => ({ loadBackendPreference, saveBackendPreference }));
 vi.mock("@/lib/store", () => ({ getBlob }));
 vi.mock("sonner", () => ({ toast }));
+
+// Flipped per test; read through a getter so the component sees the current value.
+const passwordManagers = vi.hoisted(() => ({ allowed: false }));
+vi.mock("@/lib/env.client", async (importOriginal) => ({
+  ...(await importOriginal<typeof EnvClient>()),
+  get allowPasswordManagers() {
+    return passwordManagers.allowed;
+  },
+}));
 
 const MINE = {
   title: "Mine",
@@ -68,6 +78,7 @@ function renderScreen(onUnlock = vi.fn<(u: unknown) => void>(), redisAvailable =
 }
 
 beforeEach(() => {
+  passwordManagers.allowed = false;
   loadBackendPreference.mockReturnValue(null);
   deriveVault.mockResolvedValue(FAKE_VAULT);
   clipboardWrite = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
@@ -118,6 +129,75 @@ describe("PasswordScreen — generate", () => {
     expect(generatePassword).toHaveBeenCalledWith(200);
     expect(input).toHaveValue("GENERATED-PASSWORD");
     expect(clipboardWrite).toHaveBeenCalledWith("GENERATED-PASSWORD");
+  });
+
+  // Password managers only notice values that arrive through real input events.
+  it("fills the field through input events a password manager can see", async () => {
+    generatePassword.mockReturnValue("GENERATED-PASSWORD");
+    renderScreen();
+    const input = screen.getByPlaceholderText<HTMLInputElement>("Password");
+    const seen: string[] = [];
+    input.addEventListener("input", () => seen.push(input.value));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /generate a strong random password/i }));
+    });
+
+    expect(seen).toEqual(["GENERATED-PASSWORD"]);
+  });
+});
+
+async function submitAs(username: string) {
+  const { input } = renderScreen();
+  fill(GOOD_PW, username);
+  await act(async () => {
+    fireEvent.submit(input.closest("form")!);
+  });
+}
+
+describe("PasswordScreen — saving to a password manager", () => {
+  let store: ReturnType<typeof vi.fn<(credential: unknown) => Promise<void>>>;
+
+  beforeEach(() => {
+    getBlob.mockResolvedValue(null);
+    store = vi.fn<(credential: unknown) => Promise<void>>().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "credentials", { value: { store }, configurable: true });
+    vi.stubGlobal(
+      "PasswordCredential",
+      class {
+        constructor(readonly data: { id: string; password: string }) {}
+      },
+    );
+    return () => vi.unstubAllGlobals();
+  });
+
+  it("names the fields so password managers recognise a login form", () => {
+    passwordManagers.allowed = true;
+    renderScreen();
+    expect(screen.getByPlaceholderText("Username")).toHaveAttribute("name", "username");
+    expect(screen.getByPlaceholderText("Password")).toHaveAttribute("name", "password");
+  });
+
+  it("offers to save the login when a new vault is created", async () => {
+    passwordManagers.allowed = true;
+    await submitAs("  Blinks-User ");
+    await waitFor(() => expect(store).toHaveBeenCalledOnce());
+    expect(store.mock.calls[0][0]).toMatchObject({ data: { id: "blinks-user", password: GOOD_PW } });
+  });
+
+  it("doesn't offer it when opening an existing vault", async () => {
+    passwordManagers.allowed = true;
+    getBlob.mockResolvedValue({ ciphertext: "ct", version: 1 });
+    decryptJSON.mockResolvedValue({ ...MINE, schema: SCHEMA_VERSION });
+    await submitAs("  Blinks-User ");
+    await waitFor(() => expect(saveSession).toHaveBeenCalled());
+    expect(store).not.toHaveBeenCalled();
+  });
+
+  it("doesn't offer it when password managers are turned off", async () => {
+    await submitAs("  Blinks-User ");
+    await waitFor(() => expect(saveSession).toHaveBeenCalled());
+    expect(store).not.toHaveBeenCalled();
   });
 });
 
