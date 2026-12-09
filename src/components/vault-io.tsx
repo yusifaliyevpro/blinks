@@ -222,6 +222,11 @@ export function VaultIO({ getVault, onImport }: VaultIOProps) {
               aria-label="Export password"
               aria-invalid={wrong}
               autoComplete="off"
+              // A one-time file password: never offer to save it as this site's login.
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore="true"
+              data-form-type="other"
               spellCheck={false}
               onChange={(e) => {
                 setPassword(e.target.value);

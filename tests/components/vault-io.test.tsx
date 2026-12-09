@@ -123,6 +123,17 @@ async function openLocked(current = vaultWith()) {
 }
 
 describe("VaultIO: encrypted files", () => {
+  // Extensions inject their inline menus inside the open dialog, which made it scroll.
+  it("keeps password managers off the field and never scrolls the modal", async () => {
+    const { field } = await openLocked();
+    expect(field).toHaveAttribute("autocomplete", "off");
+    expect(field).toHaveAttribute("data-1p-ignore");
+    expect(field).toHaveAttribute("data-lpignore", "true");
+    expect(field).toHaveAttribute("data-bwignore", "true");
+    expect(field).toHaveAttribute("data-form-type", "other");
+    expect(importDialog().className).toContain("overflow-visible");
+  });
+
   it("asks for the password before importing", async () => {
     const { onImport } = await openLocked();
     expect(importDialog()).toHaveAttribute("open");

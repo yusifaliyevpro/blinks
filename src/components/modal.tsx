@@ -24,7 +24,8 @@ export function Modal({ ref, labelledBy, describedBy, busy = false, onClose, chi
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) e.currentTarget.close();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm scale-100 rounded-2xl border border-border bg-panel p-0 text-text opacity-100 transition-[opacity,scale,display,overlay] transition-discrete duration-150 ease-out not-open:scale-[0.98] not-open:opacity-0 backdrop:bg-bg/70 backdrop:opacity-100 backdrop:transition-[opacity,display,overlay] backdrop:transition-discrete backdrop:duration-150 not-open:backdrop:opacity-0 starting:open:scale-[0.98] starting:open:opacity-0 starting:open:backdrop:opacity-0"
+      // Visible, so a browser extension's inline menu can't make the modal scroll.
+      className="m-auto w-[calc(100%-2rem)] max-w-sm scale-100 overflow-visible rounded-2xl border border-border bg-panel p-0 text-text opacity-100 transition-[opacity,scale,display,overlay] transition-discrete duration-150 ease-out not-open:scale-[0.98] not-open:opacity-0 backdrop:bg-bg/70 backdrop:opacity-100 backdrop:transition-[opacity,display,overlay] backdrop:transition-discrete backdrop:duration-150 not-open:backdrop:opacity-0 starting:open:scale-[0.98] starting:open:opacity-0 starting:open:backdrop:opacity-0"
     >
       {children}
     </dialog>
