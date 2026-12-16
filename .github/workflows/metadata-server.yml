@@ -14,6 +14,11 @@ permissions:
   contents: read
   packages: write
 
+# One at a time, so two builds never take the same version
+concurrency:
+  group: metadata-server-image
+  cancel-in-progress: false
+
 jobs:
   image:
     name: Build and push
@@ -22,9 +27,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Read version
+      # major.minor comes from metadata-server/package.json, the patch is one above the last published image
+      - name: Set version
         id: version
-        run: echo "version=$(jq -r .version metadata-server/package.json)" >> "$GITHUB_OUTPUT"
+        shell: bash
+        run: |
+          IFS=. read -r major minor patch < <(jq -r .version metadata-server/package.json)
+          token=$(curl -fsS "https://ghcr.io/token?scope=repository:yusifaliyevpro/blinks-metadata-server:pull" | jq -r .token)
+          tags=$(curl -fsS -H "Authorization: Bearer $token" "https://ghcr.io/v2/yusifaliyevpro/blinks-metadata-server/tags/list?n=1000" | jq -r '.tags[]')
+          last=$(grep -E "^$major\.$minor\.[0-9]+$" <<< "$tags" | cut -d. -f3 | sort -n | tail -1 || true)
+          if [ -n "$last" ] && [ "$last" -ge "$patch" ]; then patch=$((last + 1)); fi
+          echo "version=$major.$minor.$patch" >> "$GITHUB_OUTPUT"
+
+      # The server reports the version from its package.json
+      - name: Write version
+        run: |
+          jq --arg version "${{ steps.version.outputs.version }}" '.version = $version' metadata-server/package.json > package.tmp
+          mv package.tmp metadata-server/package.json
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4

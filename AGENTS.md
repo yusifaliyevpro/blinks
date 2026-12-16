@@ -145,8 +145,9 @@ Playwright or a real browser. Two distinct flows, depending on the request:
 - **Metadata server — `metadata-server/`.** Plain `node:http`, no framework,
   `node server.ts`. Own `package.json` + `pnpm-lock.yaml` + `pnpm-workspace.yaml`
   (standalone install for Docker). Image `ghcr.io/yusifaliyevpro/blinks-metadata-server`
-  built by `.github/workflows/metadata-server.yml`; bump its `package.json`
-  version to tag a release. CORS via `ALLOWED_ORIGINS` (default `*`, the key gates
+  built by `.github/workflows/metadata-server.yml`; its patch version
+  goes up by itself (one above the last published image), so only bump major or
+  minor in its `package.json`. CORS via `ALLOWED_ORIGINS` (default `*`, the key gates
   use), answers Chrome's private-network preflight for `http://localhost`.
 - **Export files (`src/lib/export.ts`).** `{ format: "blinks-export", version: 1,
   encrypted, ... }` holding either `links` or the whole `vault` (with `schema`;
